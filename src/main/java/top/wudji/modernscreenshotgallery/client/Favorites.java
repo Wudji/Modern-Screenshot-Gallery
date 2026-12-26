@@ -4,11 +4,13 @@ import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import com.google.gson.reflect.TypeToken;
 import net.minecraft.client.Minecraft;
+import top.wudji.modernscreenshotgallery.library.Photo;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import static top.wudji.modernscreenshotgallery.ModernScreenshotGallery.LOGGER;
@@ -45,6 +47,12 @@ final class Favorites {
             NAMES.add(name);
         }
         save();
+    }
+
+    static void remove(List<Photo> photos) {
+        if (NAMES.removeAll(photos.stream().map(Photo::name).toList())) {
+            save();
+        }
     }
 
     static void replaced(String name, String replacement) {

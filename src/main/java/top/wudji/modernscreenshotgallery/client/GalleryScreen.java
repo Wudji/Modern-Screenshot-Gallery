@@ -2,19 +2,25 @@ package top.wudji.modernscreenshotgallery.client;
 
 import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import top.wudji.modernscreenshotgallery.client.config.ConfigScreen;
 import top.wudji.modernscreenshotgallery.client.config.GalleryConfig;
+import top.wudji.modernscreenshotgallery.client.editor.EditorScreen;
+import top.wudji.modernscreenshotgallery.library.Images;
 import top.wudji.modernscreenshotgallery.library.Photo;
 import top.wudji.modernscreenshotgallery.library.PngMetadata;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -44,6 +50,9 @@ public final class GalleryScreen extends PhotoScreen {
     private List<Photo> matches = List.of();
     private Thumbnails thumbnails;
     private String query = "";
+    private final List<Button> menu = new ArrayList<>();
+    private Button deleteButton;
+    private Button exportButton;
     private boolean loading;
     private boolean selecting;
     private int sort;
@@ -88,6 +97,7 @@ public final class GalleryScreen extends PhotoScreen {
 
     @Override
     protected void init() {
+        menu.clear();
         int right = width - 6;
         field(7, 6, right - 207, "search", query, text -> {
             query = text;
@@ -103,16 +113,19 @@ public final class GalleryScreen extends PhotoScreen {
         button(right - 126, 5, 40, label("refresh"), this::refresh);
         button(right - 83, 5, 42, label("folder"), () -> Blaze3D.openPath(folder));
         button(right - 38, 5, 38, label("settings"), () -> minecraft.gui.setScreen(new ConfigScreen(this)));
-        button(6, height - 25, 20, Component.literal("−"), () -> resizeGrid(-1));
-        button(46, height - 25, 20, Component.literal("+"), () -> resizeGrid(1));
+        button(6, height - 25, 20, Component.literal("−"), () -> resizeGrid(-1))
+                .setTooltip(Tooltip.create(label("zoomHint")));
+        button(46, height - 25, 20, Component.literal("+"), () -> resizeGrid(1))
+                .setTooltip(Tooltip.create(label("zoomHint")));
         button(72, height - 25, 56, label(selecting ? "cancel" : "select"), () -> {
             selecting = !selecting;
             selected.clear();
             rebuildWidgets();
         });
         if (selecting) {
-            button(131, height - 25, 52, label("delete"), this::deleteSelected).active = !selected.isEmpty();
-            button(186, height - 25, 54, label("export"), this::exportSelected).active = !selected.isEmpty();
+            deleteButton = button(131, height - 25, 52, label("delete"), this::deleteSelected);
+            exportButton = button(186, height - 25, 54, label("export"), this::exportSelected);
+            updateSelection();
         }
         button(width - 76, height - 25, 70, CommonComponents.GUI_DONE, this::onClose);
         columns = GalleryConfig.COLUMNS.get();
@@ -190,8 +203,14 @@ public final class GalleryScreen extends PhotoScreen {
         matches = results;
         if (!selected.isEmpty()) {
             selected.retainAll(new HashSet<>(matches));
+            updateSelection();
         }
         scroll = Math.min(scroll, maxScroll());
+    }
+
+    private void updateSelection() {
+        deleteButton.active = !selected.isEmpty();
+        exportButton.active = !selected.isEmpty();
     }
 
     private int maxScroll() {
@@ -207,6 +226,7 @@ public final class GalleryScreen extends PhotoScreen {
 
     @Override
     public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        closeMenu();
         if (minecraft.hasControlDown()) {
             resizeGrid(dy > 0 ? -1 : 1);
         } else {
@@ -271,13 +291,20 @@ public final class GalleryScreen extends PhotoScreen {
         if (font.width(date) < cellWidth - 4) {
             graphics.centeredText(font, date, center, y + h + 16, 0xffaaaaaa);
         }
-        if (hover) {
+        if (hover && menu.isEmpty()) {
             graphics.setTooltipForNextFrame(Component.literal(photo.name() + " · " + date), graphics.mouseX(), graphics.mouseY());
         }
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        if (!menu.isEmpty()) {
+            if (menu.stream().anyMatch(button -> button.isMouseOver(event.x(), event.y()))) {
+                return super.mouseClicked(event, twice);
+            }
+            closeMenu();
+            return true;
+        }
         int x = (int) event.x() - 8;
         int y = (int) event.y() - TOP + scroll;
         if (x < 0 || x >= cellWidth * columns || event.y() < TOP || event.y() >= height - TOP) {
@@ -292,18 +319,55 @@ public final class GalleryScreen extends PhotoScreen {
             if (!selected.add(photo)) {
                 selected.remove(photo);
             }
-            rebuildWidgets();
+            updateSelection();
+        } else if (event.isRightMouse()) {
+            openMenu(photo, (int) event.x(), (int) event.y());
         } else if (x % cellWidth >= cellWidth - 17 && y % rowHeight < 18) {
             Favorites.toggle(photo.name());
             filter();
         } else {
-            minecraft.gui.setScreen(new PreviewScreen(this, matches, index, event.isRightMouse()));
+            minecraft.gui.setScreen(new PreviewScreen(this, matches, index));
         }
         return true;
     }
 
+    private void openMenu(Photo photo, int mouseX, int mouseY) {
+        int x = Math.min(width - 104, mouseX);
+        int y = Math.min(height - 117, mouseY);
+        menu.add(button(x, y, 100, label("copy"), () -> {
+            closeMenu();
+            copy(() -> Images.read(photo.path(), Integer.MAX_VALUE));
+        }));
+        menu.add(button(x, y + 21, 100, label("edit"), () -> minecraft.gui.setScreen(new EditorScreen(this, photo))));
+        menu.add(button(x, y + 42, 100, label("rename"), () -> {
+            var preview = new PreviewScreen(this, List.of(photo), 0);
+            minecraft.gui.setScreen(preview);
+            preview.startRename();
+        }));
+        menu.add(button(x, y + 63, 100, label("delete"), () -> confirmDelete(List.of(photo))));
+    }
+
+    private void closeMenu() {
+        if (!menu.isEmpty()) {
+            menu.forEach(this::removeWidget);
+            menu.clear();
+        }
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (!menu.isEmpty() && event.isEscape()) {
+            closeMenu();
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+
     private void deleteSelected() {
-        var batch = List.copyOf(selected);
+        confirmDelete(List.copyOf(selected));
+    }
+
+    private void confirmDelete(List<Photo> batch) {
         minecraft.gui.setScreen(new ConfirmScreen(yes -> {
             minecraft.gui.setScreen(this);
             if (yes) {
@@ -313,11 +377,14 @@ public final class GalleryScreen extends PhotoScreen {
                     }
                     return batch;
                 }, deleted -> {
-                    deleted.forEach(photo -> Favorites.replaced(photo.name(), null));
+                    Favorites.remove(deleted);
+                    selected.clear();
+                    selecting = false;
+                    rebuildWidgets();
                     refresh();
                 });
             }
-        }, label("delete"), label("confirmDelete", batch.size())));
+        }, label("confirmDelete", batch.size()), Component.literal(batch.getFirst().name())));
     }
 
     private void exportSelected() {
@@ -325,7 +392,7 @@ public final class GalleryScreen extends PhotoScreen {
         background(() -> {
             var output = Files.createTempDirectory(folder, "export-");
             for (Photo photo : batch) {
-                Files.copy(photo.path(), output.resolve(photo.name()));
+                Images.export(photo, output);
             }
             return output;
         }, Blaze3D::openPath);

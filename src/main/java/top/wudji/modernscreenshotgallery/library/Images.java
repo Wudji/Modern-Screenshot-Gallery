@@ -6,6 +6,8 @@ import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.Locale;
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 
@@ -51,6 +53,16 @@ public final class Images {
         graphics.drawImage(image, 0, 0, width, height, null);
         graphics.dispose();
         return output;
+    }
+
+    public static void export(Photo photo, Path directory) throws IOException {
+        String extension = photo.name().substring(photo.stem().length() + 1).toLowerCase(Locale.ROOT);
+        BufferedImage image = read(photo.path(), Integer.MAX_VALUE);
+        try (var out = Files.newOutputStream(directory.resolve(photo.name()), StandardOpenOption.CREATE_NEW)) {
+            if (!ImageIO.write(image, extension, out)) {
+                throw new IOException("Could not export " + photo.name());
+            }
+        }
     }
 
     public static Path saveCopy(Photo photo, BufferedImage image) throws IOException {

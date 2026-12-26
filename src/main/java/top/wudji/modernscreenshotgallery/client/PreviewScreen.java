@@ -37,11 +37,10 @@ public final class PreviewScreen extends PhotoScreen {
     private String newName;
     private int generation;
 
-    public PreviewScreen(Screen parent, List<Photo> photos, int index, boolean info) {
+    public PreviewScreen(Screen parent, List<Photo> photos, int index) {
         super(parent, "name");
         this.photos = photos;
         this.index = index;
-        this.info = info;
     }
 
     private Photo photo() {
@@ -107,11 +106,7 @@ public final class PreviewScreen extends PhotoScreen {
             Favorites.toggle(photo().name());
             rebuildWidgets();
         });
-        button(left + 2 * step, y, step - 2, label("rename"), () -> {
-            newName = photo().stem();
-            renaming = true;
-            rebuildWidgets();
-        });
+        button(left + 2 * step, y, step - 2, label("rename"), this::startRename);
         button(left + 3 * step, y, step - 2, label("delete"), this::delete);
     }
 
@@ -122,6 +117,12 @@ public final class PreviewScreen extends PhotoScreen {
     public void copyPhoto() {
         Photo current = photo();
         copy(() -> Images.read(current.path(), Integer.MAX_VALUE));
+    }
+
+    void startRename() {
+        newName = photo().stem();
+        renaming = true;
+        rebuildWidgets();
     }
 
     private void rename() {

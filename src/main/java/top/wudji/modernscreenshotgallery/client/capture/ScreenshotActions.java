@@ -112,7 +112,7 @@ public final class ScreenshotActions {
                 client.gui.hud.getChat().addClientSystemMessage(label("missing"));
                 return;
             }
-            var preview = new PreviewScreen(null, List.of(photo), 0, false);
+            var preview = new PreviewScreen(null, List.of(photo), 0);
             client.gui.setScreen(preview);
             switch (action.key) {
                 case "copy" -> preview.copyPhoto();
