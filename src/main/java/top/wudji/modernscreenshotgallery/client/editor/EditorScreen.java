@@ -621,7 +621,8 @@ public final class EditorScreen extends PhotoScreen {
             openText(area.slot(), (int) x, (int) y + 3);
             return true;
         }
-        if ((tab == Tab.ANNOTATE || cropping) && bounds != null && button == 0 && bounds.contains(x, y)) {
+        if ((tab == Tab.ANNOTATE || cropping) && bounds != null
+                && button == InputConstants.MOUSE_BUTTON_LEFT && bounds.contains(x, y)) {
             McCompat.clearFocus(this);
             if (tool == Tool.TEXT && !cropping && text.isBlank()) {
                 notice(label("enterText"));

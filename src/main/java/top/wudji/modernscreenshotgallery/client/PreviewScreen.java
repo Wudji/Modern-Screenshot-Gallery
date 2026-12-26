@@ -300,7 +300,7 @@ public final class PreviewScreen extends PhotoScreen {
 
     @Override
     protected boolean pointerDrag(double x, double y, int button, double dx, double dy) {
-        if (!renaming && texture != null && button == 0) {
+        if (!renaming && texture != null && button == InputConstants.MOUSE_BUTTON_LEFT) {
             view.drag(dx, dy);
             return true;
         }

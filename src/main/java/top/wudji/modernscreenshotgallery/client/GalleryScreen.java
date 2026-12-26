@@ -346,7 +346,7 @@ public final class GalleryScreen extends PhotoScreen {
         }
         Photo photo = matches.get(index);
         if (selecting) {
-            if (button != 0) {
+            if (button != InputConstants.MOUSE_BUTTON_LEFT) {
                 return true;
             }
             McCompat.clearFocus(this);
@@ -355,8 +355,10 @@ public final class GalleryScreen extends PhotoScreen {
             dragY = mouseY;
             lastDragFrame = 0;
             updateSelection();
-        } else if (button == 1) {
+        } else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
             openMenu(photo, (int) mouseX, (int) mouseY);
+        } else if (button != InputConstants.MOUSE_BUTTON_LEFT) {
+            return false;
         } else if (x % cellWidth >= cellWidth - 17 && y % rowHeight < 18) {
             Favorites.toggle(photo.name());
             filter();
@@ -368,7 +370,7 @@ public final class GalleryScreen extends PhotoScreen {
 
     @Override
     protected boolean pointerDrag(double x, double y, int button, double dx, double dy) {
-        if (drag == null || button != 0) {
+        if (drag == null || button != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
         moveDrag(x, y);
@@ -377,7 +379,7 @@ public final class GalleryScreen extends PhotoScreen {
 
     @Override
     protected boolean pointerUp(double x, double y, int button) {
-        if (drag == null || button != 0) {
+        if (drag == null || button != InputConstants.MOUSE_BUTTON_LEFT) {
             return false;
         }
         moveDrag(x, y);
