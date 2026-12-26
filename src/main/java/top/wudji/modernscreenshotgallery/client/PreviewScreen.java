@@ -17,6 +17,7 @@ import java.util.concurrent.CompletionException;
 import static top.wudji.modernscreenshotgallery.ModernScreenshotGallery.LOGGER;
 
 public final class PreviewScreen extends PhotoScreen {
+    private static final int BAR_HEIGHT = 29;
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final long SLIDE_DURATION = 190_000_000L;
     private final List<Photo> photos;
@@ -105,7 +106,7 @@ public final class PreviewScreen extends PhotoScreen {
                 view.open();
             }
         }
-        view.resize(width, height - 78);
+        view.resize(width, height - 2 * BAR_HEIGHT);
         loaded = frame.photo();
         dimensions = pixels.width() + " × " + pixels.height();
         String metadata = loaded.info().describe();
@@ -125,10 +126,10 @@ public final class PreviewScreen extends PhotoScreen {
     @Override
     protected void init() {
         if (previous != null) {
-            previousView.resize(width, height - 78);
+            previousView.resize(width, height - 2 * BAR_HEIGHT);
         }
         if (view != null) {
-            view.resize(width, height - 78);
+            view.resize(width, height - 2 * BAR_HEIGHT);
         }
         if (renaming) {
             field(7, 6, width - 120, "rename", newName, value -> newName = value);
@@ -139,24 +140,29 @@ public final class PreviewScreen extends PhotoScreen {
             });
             return;
         }
-        button(width - 64, 5, 59, CommonComponents.GUI_DONE, this::onClose);
-        button(5, 5, 55, label("reset"), this::reset);
+        icon(width - 29, 5, "gallery/done", CommonComponents.GUI_DONE, this::onClose);
+        icon(5, 5, "editor/reset", label("reset"), this::reset);
         if (photos.size() > 1) {
             button(5, height / 2 - 10, 20, Component.literal("<"), () -> change(-1));
             button(width - 25, height / 2 - 10, 20, Component.literal(">"), () -> change(1));
         }
-        button(width / 2 - 69, height - 46, 66, label("copy"), this::copyPhoto);
-        button(width / 2 + 3, height - 46, 66, label("edit"), this::editPhoto);
-        int step = Math.min(92, (width - 8) / 4);
-        int left = (width - 4 * step) / 2;
-        int y = height - 24;
-        button(left, y, step - 2, label("info"), () -> info = !info);
-        button(left + step, y, step - 2, label(Favorites.contains(photo().name()) ? "unfavorite" : "favorite"), () -> {
-            Favorites.toggle(photo().name());
-            rebuildWidgets();
-        });
-        button(left + 2 * step, y, step - 2, label("rename"), this::startRename);
-        button(left + 3 * step, y, step - 2, label("delete"), this::delete);
+        int left = (width - 166) / 2;
+        int y = height - 25;
+        icon(left, y, "editor/copy", label("copy"), this::copyPhoto);
+        icon(left + 26, y, "preview/edit", label("edit"), this::editPhoto);
+        icon(left + 58, y, "preview/info", label("info"), () -> info = !info);
+        boolean favorite = Favorites.contains(photo().name());
+        icon(left + 84, y, favorite ? "gallery/favorites" : "preview/star",
+                label(favorite ? "unfavorite" : "favorite"), () -> {
+                    Favorites.toggle(photo().name());
+                    rebuildWidgets();
+                });
+        icon(left + 110, y, "preview/rename", label("rename"), this::startRename);
+        icon(left + 142, y, "gallery/delete", label("delete"), this::delete);
+    }
+
+    private void icon(int x, int y, String sprite, Component name, Runnable action) {
+        addRenderableWidget(new IconButton(x, y, 24, 20, sprite, name, true, true, action));
     }
 
     public void editPhoto() {
@@ -235,15 +241,15 @@ public final class PreviewScreen extends PhotoScreen {
         if (!renaming) {
             long percent = view == null ? 100 : Math.round(view.scale() * 100);
             String caption = photo().name() + "  " + dimensions + "  " + percent + "%";
-            gui.centeredText(font, font.plainSubstrByWidth(caption, width - 138), width / 2, 11, -1);
+            gui.centeredText(font, font.plainSubstrByWidth(caption, width - 70), width / 2, 11, -1);
         }
-        gui.enableScissor(0, 29, width, height - 49);
+        gui.enableScissor(0, BAR_HEIGHT, width, height - BAR_HEIGHT);
         drawImages(gui, now);
         if (waitingSince != 0 && now - waitingSince > 350_000_000L) {
             int active = (int) ((now - waitingSince) / 160_000_000L % 3);
             for (int i = 0; i < 3; i++) {
                 int x = width / 2 - 6 + i * 5;
-                gui.fill(x, height - 57, x + 3, height - 54, i == active ? -1 : 0x80909090);
+                gui.fill(x, height - BAR_HEIGHT - 8, x + 3, height - BAR_HEIGHT - 5, i == active ? -1 : 0x80909090);
             }
         }
         if (info && details != null) {
@@ -258,12 +264,12 @@ public final class PreviewScreen extends PhotoScreen {
     private void drawImages(CompatGui gui, long now) {
         if (texture == null) {
             if (failed) {
-                gui.centeredText(font, label("missing"), width / 2, height / 2 - 10, -1);
+                gui.centeredText(font, label("missing"), width / 2, height / 2 - 4, -1);
             }
             return;
         }
         double centerX = width / 2.0;
-        double centerY = height / 2.0 - 10;
+        double centerY = height / 2.0;
         if (previous == null) {
             texture.drawPreview(gui, view, centerX, centerY);
             return;
@@ -272,10 +278,10 @@ public final class PreviewScreen extends PhotoScreen {
         double offset = direction * remaining * remaining * remaining * width;
         int edge = (int) Math.round(direction > 0 ? offset : width + offset);
         // Clip both photos at their shared edge, including a zoomed outgoing photo.
-        gui.enableScissor(direction > 0 ? 0 : edge, 29, direction > 0 ? edge : width, height - 49);
+        gui.enableScissor(direction > 0 ? 0 : edge, BAR_HEIGHT, direction > 0 ? edge : width, height - BAR_HEIGHT);
         previous.drawPreview(gui, previousView, centerX + offset - direction * width, centerY);
         gui.disableScissor();
-        gui.enableScissor(direction > 0 ? edge : 0, 29, direction > 0 ? width : edge, height - 49);
+        gui.enableScissor(direction > 0 ? edge : 0, BAR_HEIGHT, direction > 0 ? width : edge, height - BAR_HEIGHT);
         texture.drawPreview(gui, view, centerX + offset, centerY);
         gui.disableScissor();
     }
@@ -318,10 +324,10 @@ public final class PreviewScreen extends PhotoScreen {
     *///?}
 
     private boolean scrolled(double x, double y, double dy) {
-        if (renaming || texture == null || dy == 0 || y < 29 || y >= height - 49) {
+        if (renaming || texture == null || dy == 0 || y < BAR_HEIGHT || y >= height - BAR_HEIGHT) {
             return false;
         }
-        view.scroll(x - width / 2.0, y - height / 2.0 + 10, dy);
+        view.scroll(x - width / 2.0, y - height / 2.0, dy);
         return true;
     }
 
