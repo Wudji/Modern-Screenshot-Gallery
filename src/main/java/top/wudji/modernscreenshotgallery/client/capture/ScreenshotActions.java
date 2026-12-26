@@ -30,7 +30,9 @@ import static top.wudji.modernscreenshotgallery.ModernScreenshotGallery.MOD_ID;
 import static top.wudji.modernscreenshotgallery.client.PhotoScreen.label;
 
 public final class ScreenshotActions {
-    private static final String ACTION_PREFIX = "/" + MOD_ID + ":action/";
+    //? if <1.21.11 {
+    /*private static final String ACTION_PREFIX = "/" + MOD_ID + ":action/";
+    *///?}
 
     private record Action(String key, CompletableFuture<Photo> photo) {
     }
@@ -126,11 +128,7 @@ public final class ScreenshotActions {
     }
 
     public static boolean handle(Style style) {
-        return style != null && handleEvent(style.getClickEvent());
-    }
-
-    public static boolean handleEvent(ClickEvent event) {
-        String token = extractToken(event);
+        String token = style == null ? null : extractToken(style.getClickEvent());
         if (token == null) {
             return false;
         }
