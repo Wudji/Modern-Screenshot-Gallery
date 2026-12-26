@@ -15,41 +15,31 @@ import top.wudji.modernscreenshotgallery.client.config.GalleryConfig;
 import top.wudji.modernscreenshotgallery.client.editor.EditorScreen;
 import top.wudji.modernscreenshotgallery.library.Images;
 import top.wudji.modernscreenshotgallery.library.Photo;
-import top.wudji.modernscreenshotgallery.library.PngMetadata;
 
-import java.io.IOException;
 import java.nio.file.Files;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-
-import static top.wudji.modernscreenshotgallery.ModernScreenshotGallery.LOGGER;
 
 public final class GalleryScreen extends PhotoScreen {
     private static final int TOP = 30;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm");
-    private static final String[] SORTS = {"latest", "oldest", "alphabetical", "favorites"};
-    private static final ExecutorService SEARCH = Executors.newSingleThreadExecutor(
-            Thread.ofPlatform().daemon().name("Gallery search").factory());
+    private static final GalleryFilter.Sort[] SORTS = GalleryFilter.Sort.values();
     private final Map<Photo, String> dates = new HashMap<>();
-    private final Map<Photo, String> metadata = new ConcurrentHashMap<>();
-    private Future<?> search;
-    private int queryId;
+    private Future<?> filtering;
+    private int filterId;
     private final Set<Photo> selected = new HashSet<>();
     private List<Photo> photos = List.of();
     private List<Photo> matches = List.of();
     private Thumbnails thumbnails;
-    private String query = "";
+    private GalleryFilter.Range range = GalleryFilter.Range.ALL_TIME;
     private final List<Button> menu = new ArrayList<>();
     private Button deleteButton;
     private Button exportButton;
@@ -85,9 +75,6 @@ public final class GalleryScreen extends PhotoScreen {
             if (request == generation) {
                 photos = result;
                 dates.clear();
-                if (!metadata.isEmpty()) {
-                    metadata.keySet().retainAll(new HashSet<>(photos));
-                }
                 filter();
             }
         });
@@ -103,18 +90,11 @@ public final class GalleryScreen extends PhotoScreen {
     protected void init() {
         menu.clear();
         int right = width - 6;
-        field(7, 6, right - 207, "search", query, text -> {
-            query = text;
-            scroll = 0;
-            scrollTarget = 0;
-            filter();
-        });
-        button(right - 196, 5, 67, label(SORTS[sort]), () -> {
+        int rangeWidth = Math.min(128, right - 206);
+        button(6, 5, rangeWidth, label(key(range)).copy().append("  ▾"), () -> openRanges(rangeWidth));
+        button(right - 196, 5, 67, label(key(SORTS[sort])), () -> {
             sort = (sort + 1) % SORTS.length;
-            scroll = 0;
-            scrollTarget = 0;
-            filter();
-            rebuildWidgets();
+            resetFilter();
         });
         button(right - 126, 5, 40, label("refresh"), this::refresh);
         button(right - 83, 5, 42, label("folder"), () -> Blaze3D.openPath(folder));
@@ -142,73 +122,44 @@ public final class GalleryScreen extends PhotoScreen {
         scrollTarget = scroll;
     }
 
+    private static String key(Enum<?> value) {
+        return value.name().toLowerCase(Locale.ROOT);
+    }
+
+    private void openRanges(int rangeWidth) {
+        int y = TOP - 2;
+        for (var choice : GalleryFilter.Range.values()) {
+            var text = label(key(choice));
+            menu.add(button(6, y, rangeWidth, choice == range ? text.copy().withColor(0xffff55) : text, () -> {
+                range = choice;
+                resetFilter();
+            }));
+            y += 21;
+        }
+    }
+
+    private void resetFilter() {
+        scroll = 0;
+        scrollTarget = 0;
+        filter();
+        rebuildWidgets();
+    }
+
     private void filter() {
-        String term = query.strip().toLowerCase(Locale.ROOT);
-        Comparator<Photo> order = Comparator.comparingLong(Photo::modified).reversed();
-        if (sort == 1) {
-            order = order.reversed();
-        } else if (sort == 2) {
-            order = Comparator.comparing(Photo::name, String.CASE_INSENSITIVE_ORDER);
+        if (filtering != null) {
+            filtering.cancel(true);
         }
-        if (search != null) {
-            search.cancel(true);
-        }
-        int request = ++queryId;
+        int request = ++filterId;
+        var filter = new GalleryFilter(range, SORTS[sort]);
         List<Photo> source = photos;
-        var comparator = order.thenComparing(Photo::name);
-        boolean favoritesOnly = sort == 3;
-        Set<String> favorites = favoritesOnly ? Favorites.snapshot() : Set.of();
-        search = SEARCH.submit(() -> {
-            var candidates = source.stream().filter(photo -> !favoritesOnly || favorites.contains(photo.name()))
-                    .sorted(comparator).toList();
-            if (term.isEmpty()) {
-                publish(candidates, request);
-            } else {
-                search(candidates, term, request);
-            }
-        });
-    }
-
-    private void search(List<Photo> candidates, String term, int request) {
-        List<Photo> names = candidates.stream()
-                .filter(photo -> photo.name().toLowerCase(Locale.ROOT).contains(term)).toList();
-        publish(names, request);
-        Set<Photo> results = new HashSet<>(names);
-        long update = System.nanoTime();
-        for (Photo photo : candidates) {
-            if (Thread.currentThread().isInterrupted()) {
-                return;
-            }
-            if (!results.contains(photo) && metadata.computeIfAbsent(photo, this::details).contains(term)) {
-                results.add(photo);
-                if (System.nanoTime() - update > 200_000_000L) {
-                    publish(candidates.stream().filter(results::contains).toList(), request);
-                    update = System.nanoTime();
+        Set<String> favorites = filter.sort() == GalleryFilter.Sort.FAVORITES ? Favorites.snapshot() : Set.of();
+        filtering = WORKERS.submit(() -> {
+            var results = filter.apply(source, LocalDate.now(), favorites);
+            minecraft.execute(() -> {
+                if (request == filterId && minecraft.gui.screen() == this) {
+                    showMatches(results);
                 }
-            }
-        }
-        if (results.size() > names.size()) {
-            publish(candidates.stream().filter(results::contains).toList(), request);
-        }
-    }
-
-    private String details(Photo photo) {
-        if (photo.name().toLowerCase(Locale.ROOT).endsWith(".png")) {
-            try {
-                var info = PngMetadata.read(photo.path());
-                return info == null ? "" : info.describe().toLowerCase(Locale.ROOT);
-            } catch (IOException error) {
-                LOGGER.debug("Cannot search {}", photo.path(), error);
-            }
-        }
-        return "";
-    }
-
-    private void publish(List<Photo> results, int request) {
-        minecraft.execute(() -> {
-            if (request == queryId && minecraft.gui.screen() == this) {
-                showMatches(results);
-            }
+            });
         });
     }
 
@@ -435,8 +386,9 @@ public final class GalleryScreen extends PhotoScreen {
             GalleryConfig.SPEC.save();
             columnsChanged = false;
         }
-        if (search != null) {
-            search.cancel(true);
+        filterId++;
+        if (filtering != null) {
+            filtering.cancel(true);
         }
         thumbnails.close();
     }
