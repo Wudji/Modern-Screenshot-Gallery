@@ -1,6 +1,7 @@
 package top.wudji.modernscreenshotgallery.client;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import top.wudji.modernscreenshotgallery.client.editor.EditorScreen;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -66,7 +67,8 @@ public final class PreviewScreen extends PhotoScreen {
             button(5, height / 2 - 10, 20, Component.literal("<"), () -> change(-1));
             button(width - 25, height / 2 - 10, 20, Component.literal(">"), () -> change(1));
         }
-        button(width / 2 - 33, height - 46, 66, label("copy"), this::copyPhoto);
+        button(width / 2 - 69, height - 46, 66, label("copy"), this::copyPhoto);
+        button(width / 2 + 3, height - 46, 66, label("edit"), this::editPhoto);
         int step = Math.min(92, (width - 8) / 4);
         int left = (width - 4 * step) / 2;
         int y = height - 24;
@@ -81,6 +83,10 @@ public final class PreviewScreen extends PhotoScreen {
             rebuildWidgets();
         });
         button(left + 3 * step, y, step - 2, label("delete"), this::delete);
+    }
+
+    public void editPhoto() {
+        minecraft.gui.setScreen(new EditorScreen(this, photo()));
     }
 
     public void copyPhoto() {

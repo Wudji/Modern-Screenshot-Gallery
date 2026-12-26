@@ -1,6 +1,10 @@
 package top.wudji.modernscreenshotgallery.client.config;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import top.wudji.modernscreenshotgallery.edit.Palette;
+import top.wudji.modernscreenshotgallery.edit.Watermark;
+
+import java.util.Locale;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
@@ -9,7 +13,7 @@ import net.minecraftforge.common.ForgeConfigSpec;
 import top.wudji.modernscreenshotgallery.client.PhotoScreen;
 
 public final class ConfigScreen extends PhotoScreen {
-    private static final String[] PAGES = {"general", "metadata"};
+    private static final String[] PAGES = {"general", "metadata", "watermark"};
     private int page;
     private int left;
     private int top;
@@ -54,8 +58,27 @@ public final class ConfigScreen extends PhotoScreen {
                 toggle(3, "world", GalleryConfig.WORLD);
                 toggle(4, "coords", GalleryConfig.COORDS);
             }
+            case 2 -> {
+                cycle(0, GalleryConfig.TEMPLATE, Watermark.Template.values());
+                cycle(1, GalleryConfig.PALETTE, Palette.Mode.values());
+                cycle(2, GalleryConfig.BADGE, Watermark.Badge.values());
+                field(left + 1, top + 71, span * PAGES.length - 4, "signature", GalleryConfig.SIGNATURE.get(),
+                        GalleryConfig.SIGNATURE::set);
+            }
         }
         button(width / 2 - 80, height - 27, 160, CommonComponents.GUI_DONE, this::onClose);
+    }
+
+    private <T extends Enum<T>> void cycle(int row, ForgeConfigSpec.EnumValue<T> value, T[] choices) {
+        option(row, label(value.get().name().toLowerCase(Locale.ROOT)), () -> {
+            GalleryConfig.set(value, choices[(value.get().ordinal() + 1) % choices.length]);
+            rebuildWidgets();
+        });
+    }
+
+    @Override
+    public void removed() {
+        GalleryConfig.SPEC.save();
     }
 
     private void option(int row, Component text, Runnable action) {

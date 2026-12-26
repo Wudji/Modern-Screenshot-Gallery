@@ -57,7 +57,7 @@ public final class ScreenshotActions {
             return;
         }
         var actions = Component.empty();
-        for (String key : List.of("preview", "copy")) {
+        for (String key : List.of("preview", "copy", "edit")) {
             Identifier id = Identifier.fromNamespaceAndPath(MOD_ID, "screenshot/" + UUID.randomUUID());
             ACTIONS.put(id, new Action(key, result));
             if (ACTIONS.size() > 400) {
@@ -116,6 +116,7 @@ public final class ScreenshotActions {
             client.gui.setScreen(preview);
             switch (action.key) {
                 case "copy" -> preview.copyPhoto();
+                case "edit" -> preview.editPhoto();
             }
         }, client);
         return true;
