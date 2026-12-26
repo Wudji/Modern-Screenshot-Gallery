@@ -7,10 +7,6 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.UUID;
-
-import static java.nio.charset.StandardCharsets.UTF_8;
-import static top.wudji.modernscreenshotgallery.ModernScreenshotGallery.LOGGER;
 
 public final class Images {
     private Images() {
@@ -53,30 +49,6 @@ public final class Images {
         graphics.drawImage(image, 0, 0, width, height, null);
         graphics.dispose();
         return output;
-    }
-
-    public static BufferedImage thumbnail(Photo photo, boolean cache) throws IOException {
-        if (!cache) {
-            return read(photo.path(), 360);
-        }
-        String key = photo.name() + ":" + photo.modified() + ":" + photo.bytes();
-        Path folder = photo.path().resolveSibling(".msg_cache");
-        Path path = folder.resolve(UUID.nameUUIDFromBytes(key.getBytes(UTF_8)) + ".png");
-        if (Files.exists(path)) {
-            try {
-                return read(path, 360);
-            } catch (IOException error) {
-                LOGGER.warn("Rebuilding broken thumbnail {}", path, error);
-            }
-        }
-        BufferedImage image = read(photo.path(), 360);
-        try {
-            Files.createDirectories(folder);
-            ImageIO.write(image, "png", path.toFile());
-        } catch (IOException error) {
-            LOGGER.warn("Could not cache thumbnail {}", path, error);
-        }
-        return image;
     }
 
     public static Path saveCopy(Photo photo, BufferedImage image) throws IOException {

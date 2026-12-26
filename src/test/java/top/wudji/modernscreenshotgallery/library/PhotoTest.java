@@ -28,8 +28,11 @@ class PhotoTest {
         assertEquals(image.getRGB(8, 9), ImageIO.read(path.toFile()).getRGB(8, 9));
         Photo photo = Photo.scan(folder).getFirst();
         assertEquals(14, photo.taken().getHour());
-        assertEquals(360, Images.thumbnail(photo, true).getWidth());
-        assertEquals(203, Images.thumbnail(photo, true).getHeight());
+        assertEquals(360, Images.read(photo.path(), 360).getWidth());
+        assertEquals(203, Images.read(photo.path(), 360).getHeight());
+        try (var files = Files.list(folder)) {
+            assertEquals(1, files.count());
+        }
         assertEquals(CaptureInfo.EMPTY, PngMetadata.read(Images.saveCopy(photo, image)));
         Images.saveCopy(photo, image);
         assertEquals(3, Photo.scan(folder).size());
