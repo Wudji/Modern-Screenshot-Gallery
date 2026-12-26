@@ -1,6 +1,6 @@
-package com.msg.gallery.platform;
+package top.wudji.modernscreenshotgallery.platform;
 
-import com.msg.gallery.ModernScreenshotGallery;
+import top.wudji.modernscreenshotgallery.ModernScreenshotGallery;
 //? if fabric {
 import net.fabricmc.api.ClientModInitializer;
 

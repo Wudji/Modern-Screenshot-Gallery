@@ -1,4 +1,4 @@
-package com.msg.gallery;
+package top.wudji.modernscreenshotgallery;
 
 import org.junit.jupiter.api.Test;
 
