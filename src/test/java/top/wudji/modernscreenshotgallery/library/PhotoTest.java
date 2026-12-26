@@ -1,0 +1,42 @@
+package top.wudji.modernscreenshotgallery.library;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class PhotoTest {
+    @TempDir Path folder;
+
+    @Test
+    void preservesPixelsAndNeverOverwrites() throws IOException {
+        Path path = folder.resolve("2026-12-26_14.30.12.png");
+        var image = new BufferedImage(800, 450, BufferedImage.TYPE_INT_RGB);
+        image.setRGB(8, 9, 0xff781234);
+        ImageIO.write(image, "png", path.toFile());
+        var info = new CaptureInfo("26.4.1", "森林", null, null);
+        PngMetadata.append(path, info);
+        assertEquals(info, PngMetadata.read(path));
+        assertThrows(IOException.class, () -> PngMetadata.append(path, info));
+        assertEquals(image.getRGB(8, 9), ImageIO.read(path.toFile()).getRGB(8, 9));
+        Photo photo = Photo.scan(folder).getFirst();
+        assertEquals(14, photo.taken().getHour());
+        assertEquals(360, Images.thumbnail(photo, true).getWidth());
+        assertEquals(203, Images.thumbnail(photo, true).getHeight());
+        assertEquals(CaptureInfo.EMPTY, PngMetadata.read(Images.saveCopy(photo, image)));
+        Images.saveCopy(photo, image);
+        assertEquals(3, Photo.scan(folder).size());
+        assertThrows(IOException.class, () -> photo.rename("../other"));
+        assertThrows(IOException.class, () -> photo.rename(photo.stem() + "_edited"));
+        Files.writeString(path, "bad file");
+        assertThrows(IOException.class, () -> PngMetadata.append(path, info));
+        assertEquals("bad file", Files.readString(path));
+    }
+}
