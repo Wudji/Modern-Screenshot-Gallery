@@ -66,6 +66,7 @@ dependencies {
     implementation("fuzs.forgeconfigapiport:forgeconfigapiport-neoforge:26.4.1")
     testRuntimeOnly("com.google.code.gson:gson:2.13.2")
     testRuntimeOnly("org.slf4j:slf4j-api:2.0.17")
+    testImplementation("org.joml:joml:1.10.9")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

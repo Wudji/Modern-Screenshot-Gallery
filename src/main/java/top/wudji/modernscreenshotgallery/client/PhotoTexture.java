@@ -52,6 +52,14 @@ public final class PhotoTexture implements AutoCloseable {
         return new Bounds(x, y, w, h);
     }
 
+    void drawPreview(GuiGraphicsExtractor graphics, PreviewZoom view, double centerX, double centerY) {
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        view.apply(pose, centerX, centerY);
+        graphics.blit(texture.textureView(), texture.sampler(), 0, 0, width, height, 0, 1, 0, 1);
+        pose.popMatrix();
+    }
+
     @Override
     public void close() {
         texture.close();

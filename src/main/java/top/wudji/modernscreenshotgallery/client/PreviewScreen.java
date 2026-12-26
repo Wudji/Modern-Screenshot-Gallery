@@ -22,16 +22,11 @@ public final class PreviewScreen extends PhotoScreen {
     private int direction;
     private long started;
     private long lastFrame;
-    private double scale = 1;
-    private double offsetX;
-    private double offsetY;
+    private PreviewZoom view;
     private boolean failed;
     private Photo loaded;
     private volatile int requested;
     private String dimensions = "";
-    private double zoom = 1;
-    private double panX;
-    private double panY;
     private boolean info;
     private boolean renaming;
     private String newName;
@@ -75,12 +70,22 @@ public final class PreviewScreen extends PhotoScreen {
                 started = System.nanoTime();
                 lastFrame = started;
                 texture = new PhotoTexture(image);
+                if (view == null) {
+                    view = new PreviewZoom(image.width(), image.height());
+                    if (direction == 0) {
+                        view.open();
+                    }
+                }
+                view.resize(width, height - 78);
             }
         });
     }
 
     @Override
     protected void init() {
+        if (view != null) {
+            view.resize(width, height - 78);
+        }
         if (renaming) {
             field(7, 6, width - 120, "rename", newName, value -> newName = value);
             button(width - 109, 5, 50, label("save"), this::rename);
@@ -155,31 +160,34 @@ public final class PreviewScreen extends PhotoScreen {
         }
         direction = delta;
         loaded = null;
-        scale = 1;
-        offsetX = 0;
-        offsetY = 0;
+        view = null;
         index = Math.floorMod(index + delta, photos.size());
-        reset();
         dimensions = "";
         added();
         rebuildWidgets();
     }
 
     private void reset() {
-        zoom = 1;
-        panX = 0;
-        panY = 0;
+        if (view != null) {
+            view.reset();
+        }
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
+        long now = System.nanoTime();
+        if (texture != null) {
+            view.advance(now - lastFrame);
+            lastFrame = now;
+        }
         graphics.fill(0, 0, width, height, 0xcc000000);
         if (!renaming) {
-            String caption = photo().name() + "  " + dimensions + "  " + Math.round(zoom * 100) + "%";
+            long percent = view == null ? 100 : Math.round(view.scale() * 100);
+            String caption = photo().name() + "  " + dimensions + "  " + percent + "%";
             graphics.centeredText(font, font.plainSubstrByWidth(caption, width - 138), width / 2, 11, -1);
         }
         graphics.enableScissor(0, 29, width, height - 49);
-        drawImages(graphics);
+        drawImages(graphics, now);
         if (info) {
             String details = "%s · %.2f MiB · %s%n%s".formatted(dimensions, photo().bytes() / 1048576.0,
                     photo().taken().withNano(0), photo().info().describe());
@@ -192,7 +200,7 @@ public final class PreviewScreen extends PhotoScreen {
         super.extractRenderState(graphics);
     }
 
-    private void drawImages(GuiGraphicsExtractor graphics) {
+    private void drawImages(GuiGraphicsExtractor graphics, long now) {
         int centerX = width / 2;
         int centerY = height / 2 - 10;
         int available = height - 78;
@@ -203,14 +211,6 @@ public final class PreviewScreen extends PhotoScreen {
             graphics.centeredText(font, label(failed ? "missing" : "loading"), centerX, centerY, -1);
             return;
         }
-        long now = System.nanoTime();
-        if (scale != zoom || offsetX != panX || offsetY != panY) {
-            double factor = 1 - Math.exp((lastFrame - now) / 47_000_000.0);
-            scale = ease(scale, zoom, factor);
-            offsetX = ease(offsetX, panX, factor);
-            offsetY = ease(offsetY, panY, factor);
-        }
-        lastFrame = now;
         double slide = 0;
         if (started != 0) {
             double remaining = Math.max(0, 1 - (now - started) / 190_000_000.0);
@@ -223,13 +223,7 @@ public final class PreviewScreen extends PhotoScreen {
         if (previous != null) {
             previous.draw(graphics, centerX + (int) (direction * (slide - 1) * width), centerY, width, available);
         }
-        double size = direction == 0 ? scale * (1 - .05 * slide) : scale;
-        texture.draw(graphics, centerX + (int) (offsetX + direction * slide * width), centerY + (int) offsetY,
-                (int) (width * size), (int) (available * size));
-    }
-
-    private static double ease(double value, double target, double factor) {
-        return Math.abs(target - value) < .001 ? target : value + (target - value) * factor;
+        texture.drawPreview(graphics, view, width / 2.0 + direction * slide * width, height / 2.0 - 10);
     }
 
     private void releasePrevious() {
@@ -259,9 +253,8 @@ public final class PreviewScreen extends PhotoScreen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (!renaming && event.isLeftMouse()) {
-            panX += dx;
-            panY += dy;
+        if (!renaming && texture != null && event.isLeftMouse()) {
+            view.drag(dx, dy);
             return true;
         }
         return super.mouseDragged(event, dx, dy);
@@ -269,10 +262,10 @@ public final class PreviewScreen extends PhotoScreen {
 
     @Override
     public boolean mouseScrolled(double x, double y, double dx, double dy) {
-        double next = Math.clamp(zoom * Math.pow(1.15, dy), 0.25, 16);
-        panX += (x - width / 2.0 - panX) * (1 - next / zoom);
-        panY += (y - height / 2.0 + 10 - panY) * (1 - next / zoom);
-        zoom = next;
+        if (renaming || texture == null || dy == 0 || y < 29 || y >= height - 49) {
+            return false;
+        }
+        view.scroll(x - width / 2.0, y - height / 2.0 + 10, dy);
         return true;
     }
 
