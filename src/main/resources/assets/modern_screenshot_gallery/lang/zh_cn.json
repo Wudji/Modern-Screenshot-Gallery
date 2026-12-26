@@ -108,5 +108,6 @@
   "modern_screenshot_gallery.mosaic": "打码",
   "modern_screenshot_gallery.size": "粗细",
   "modern_screenshot_gallery.clear": "清空标注",
-  "modern_screenshot_gallery.enterText": "请先在右侧输入文字"
+  "modern_screenshot_gallery.enterText": "请先在右侧输入文字",
+  "modern_screenshot_gallery.installClipboard": "复制图片需要安装 %s"
 }

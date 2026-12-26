@@ -108,5 +108,6 @@
   "modern_screenshot_gallery.mosaic": "Mosaic",
   "modern_screenshot_gallery.size": "Size",
   "modern_screenshot_gallery.clear": "Clear annotations",
-  "modern_screenshot_gallery.enterText": "Enter text before placing it"
+  "modern_screenshot_gallery.enterText": "Enter text before placing it",
+  "modern_screenshot_gallery.installClipboard": "Install %s to copy images"
 }

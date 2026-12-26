@@ -5,7 +5,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-
 import top.wudji.modernscreenshotgallery.clipboard.ImageClipboard;
 
 import java.awt.image.BufferedImage;
@@ -60,7 +59,11 @@ public abstract class PhotoScreen extends Screen {
                 });
             } catch (Exception error) {
                 LOGGER.warn("Gallery operation failed", error);
-                minecraft.execute(() -> failure(error));
+                minecraft.execute(() -> {
+                    if (minecraft.gui.screen() == this) {
+                        failure(error);
+                    }
+                });
             }
         });
     }
@@ -74,7 +77,12 @@ public abstract class PhotoScreen extends Screen {
     }
 
     protected void failure(Exception error) {
-        notice(label("failed", error.getMessage()));
+        String message = error.getMessage();
+        if (message != null && (message.contains("wl-copy") || message.contains("xclip"))) {
+            notice(label("installClipboard", message.contains("wl-copy") ? "wl-clipboard" : "xclip"));
+        } else {
+            notice(label("failed", message != null ? message : error.getClass().getSimpleName()));
+        }
     }
 
     protected void notice(Component message) {
