@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -29,7 +30,33 @@ public final class GalleryAccess {
             return;
         }
         if ((title ? GalleryConfig.TITLE : GalleryConfig.PAUSE).get()) {
-            Button gallery = new Button(6, 6, 20, 20, PhotoScreen.label("name"), button -> open(screen),
+            int left = screen.width / 2 - 100;
+            int x = screen.width / 2 + 108;
+            int y = screen.height / 4 + 48;
+            for (var child : screen.children()) {
+                if (child instanceof Button button && button.isVisible()
+                        && button.getMessage().getContents() instanceof TranslatableContents text) {
+                    String key = text.getKey();
+                    if (title ? key.equals("menu.singleplayer") || key.equals("menu.playdemo")
+                            : key.equals("menu.returnToGame")) {
+                        left = button.getX();
+                        x = button.getRight() + 8;
+                        y = button.getY();
+                        break;
+                    }
+                }
+            }
+            for (var child : screen.children()) {
+                if (child instanceof AbstractWidget widget && widget.isVisible()
+                        && widget.getY() < y + 20 && widget.getBottom() > y
+                        && widget.getX() < x + 20 && widget.getRight() > x) {
+                    x = widget.getRight() + 4;
+                }
+            }
+            if (x + 20 > screen.width) {
+                x = Math.max(0, left - 28);
+            }
+            Button gallery = new Button(x, y, 20, 20, PhotoScreen.label("name"), button -> open(screen),
                     narration -> narration.get()) {
                 @Override
                 protected void extractContents(GuiGraphicsExtractor graphics) {
@@ -46,16 +73,6 @@ public final class GalleryAccess {
                     }
                 }
             };
-            if (!title) {
-                for (var child : screen.children()) {
-                    if (child instanceof Button button
-                            && button.getMessage().getContents() instanceof TranslatableContents text
-                            && text.getKey().equals("menu.returnToGame")) {
-                        gallery.setPosition(button.getRight() + 8, button.getY());
-                        break;
-                    }
-                }
-            }
             gallery.setTooltip(Tooltip.create(PhotoScreen.label("name")));
             add.accept(gallery);
         }
