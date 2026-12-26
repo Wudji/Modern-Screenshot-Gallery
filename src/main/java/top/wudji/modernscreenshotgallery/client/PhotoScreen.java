@@ -157,9 +157,21 @@ public abstract class PhotoScreen extends Screen {
     *///?} else {
     /*@Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        //? if <1.21 {
+        /^super.renderBackground(graphics);
+        ^///?} else if <1.21.11 {
+        /^super.renderBackground(graphics, mouseX, mouseY, partialTick);
+        ^///?}
         CompatGui gui = new CompatGui(graphics, mouseX, mouseY);
         renderScreen(gui);
         drawNotice(gui);
+    }
+    *///?}
+
+    //? if >=1.21 && <1.21.11 {
+    /*@Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // Screen.render calls this again during renderWidgets, after the photo has been drawn.
     }
     *///?}
 
