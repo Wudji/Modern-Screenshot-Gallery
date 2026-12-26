@@ -13,6 +13,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WatermarkTest {
     @Test
+    void accentCoversEntireFrameAndCaptionAreasAreEditable() {
+        var photo = new Photo(Path.of("2026-12-26_15.30.00.png"), 0, 0, CaptureInfo.EMPTY);
+        var font = new PixelFont(new BufferedImage(128, 128, BufferedImage.TYPE_INT_RGB));
+        var image = new BufferedImage(960, 540, BufferedImage.TYPE_INT_RGB);
+        var g = image.createGraphics();
+        g.setColor(new Color(0x193970));
+        g.fillRect(0, 0, 960, 540);
+        g.dispose();
+        var mark = new Watermark(Watermark.Template.GLASS, Palette.Mode.ACCENT, Watermark.Badge.NONE,
+                "Player", "Original", Watermark.time(photo), 3, false, false, false, false);
+        var edited = mark.withText(Watermark.Slot.SIGNATURE, "New text");
+        assertEquals("Original", mark.signature());
+        assertEquals("New text", edited.signature());
+        var result = edited.apply(image, photo, null, font);
+        var frame = result.image();
+        assertEquals(frame.getRGB(1, 1), frame.getRGB(1, frame.getHeight() - 2));
+        assertEquals(image.getRGB(1, 1), frame.getRGB(300, 300));
+        assertEquals(3, result.areas().stream().map(Watermark.Area::slot).distinct().count());
+        var signature = result.areas().get(1);
+        assertTrue(signature.height() >= 16);
+        assertTrue(result.areas().getFirst().y() + result.areas().getFirst().height() <= signature.y());
+    }
+
+    @Test
     void keepsTextReadableAcrossTemplatesAndAspectRatios() {
         Photo photo = new Photo(Path.of("2026-12-26_15.30.00.png"), 0, 0, CaptureInfo.EMPTY);
         for (int width : new int[]{640, 840, 480}) {
@@ -29,8 +53,9 @@ class WatermarkTest {
             }
             for (var template : Watermark.Template.values()) {
                 var mark = new Watermark(template, Palette.Mode.AMBIENT_LIGHT, Watermark.Badge.CAMERA,
-                        "山间日落", "Long signature for a panoramic landscape", 3, false, false, false, false);
-                var result = mark.apply(source, photo, new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB));
+                        "山间日落", "Long signature for a panoramic landscape", Watermark.time(photo), 3, false, false, false, false);
+                var font = new PixelFont(new BufferedImage(128, 128, BufferedImage.TYPE_INT_RGB));
+                var result = mark.apply(source, photo, new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), font).image();
                 assertTrue(result.getHeight() >= 360);
                 assertEquals(source.getRGB(0, 0), result.getRGB(result.getWidth() / 2, 180));
             }

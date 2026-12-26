@@ -2,6 +2,9 @@ package top.wudji.modernscreenshotgallery.client.editor;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -9,6 +12,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import top.wudji.modernscreenshotgallery.client.PhotoScreen;
 import top.wudji.modernscreenshotgallery.client.PhotoTexture;
+import top.wudji.modernscreenshotgallery.client.config.CaptionSource;
 import top.wudji.modernscreenshotgallery.client.config.GalleryConfig;
 import top.wudji.modernscreenshotgallery.edit.CanvasEdit.Point;
 import top.wudji.modernscreenshotgallery.edit.CanvasEdit.Tool;
@@ -16,6 +20,7 @@ import top.wudji.modernscreenshotgallery.edit.CanvasEdit;
 import top.wudji.modernscreenshotgallery.edit.ColorGrade;
 import top.wudji.modernscreenshotgallery.edit.EditSession;
 import top.wudji.modernscreenshotgallery.edit.Palette;
+import top.wudji.modernscreenshotgallery.edit.Watermark.Slot;
 import top.wudji.modernscreenshotgallery.edit.Watermark;
 import top.wudji.modernscreenshotgallery.library.Images;
 import top.wudji.modernscreenshotgallery.library.Photo;
@@ -34,6 +39,7 @@ public final class EditorScreen extends PhotoScreen {
     private static final int[] COLORS = {0xff4848, 0xff9b38, 0xffdf37, 0x58d876, 0x47cfff, 0xb377fa, 0xffffff, 0x121212};
     private Photo photo;
     private final EditSession session = new EditSession();
+    private final WatermarkFonts fonts = new WatermarkFonts();
     private final Badges badges = new Badges(minecraft);
     private final List<Point> points = new ArrayList<>();
     private record Source(BufferedImage image, PhotoTexture.Pixels pixels) {
@@ -57,6 +63,16 @@ public final class EditorScreen extends PhotoScreen {
     private String text = "";
     private boolean cropping;
     private int activeSlider = -1;
+    private List<Watermark.Area> areas = List.of();
+    private int imageWidth;
+    private int imageHeight;
+    private Slot editing;
+    private int popupX;
+    private int popupY;
+    private String custom;
+    private CaptionSource source;
+    private EditBox input;
+    private boolean metadataReady;
 
     public EditorScreen(Screen parent, Photo photo) {
         super(parent, "edit");
@@ -71,6 +87,7 @@ public final class EditorScreen extends PhotoScreen {
         background(() -> Photo.load(path), result -> {
             if (generation == request) {
                 photo = result;
+                metadataReady = true;
                 rebuildWidgets();
                 dirty = true;
             }
@@ -91,6 +108,10 @@ public final class EditorScreen extends PhotoScreen {
     protected void init() {
         span = Math.clamp(width / 3, 132, 196);
         panel = width - span - 6;
+        if (editing != null) {
+            textPopup();
+            return;
+        }
         int step = Math.min(110, (width - 10) / 3);
         for (int i = 0; i < TABS.length; i++) {
             int index = i;
@@ -187,31 +208,46 @@ public final class EditorScreen extends PhotoScreen {
         Watermark mark = session.state().mark();
         button(panel, 31, span, label(mark == null ? "enableMark" : "disableMark"), () -> {
             Watermark defaults = new Watermark(GalleryConfig.TEMPLATE.get(), GalleryConfig.PALETTE.get(),
-                    GalleryConfig.BADGE.get(), "", GalleryConfig.SIGNATURE.get(), 3, false, false, false, false);
+                    GalleryConfig.BADGE.get(), CaptionSource.defaultText(Slot.HEADING, photo),
+                    CaptionSource.defaultText(Slot.SIGNATURE, photo), CaptionSource.defaultText(Slot.CAPTION, photo),
+                    3, false, false, false, false);
+            page = 0;
             change(state -> state.mark(mark == null ? defaults : null));
-        });
+        }).active = metadataReady;
         if (mark == null) {
             return;
         }
         if (page == 0) {
             button(panel, 54, span, label(key(mark.template())), () -> updateMark(0));
-            button(panel, 77, span, label(key(mark.mode())), () -> updateMark(1));
-            button(panel, 100, span, label(key(mark.badge())), () -> updateMark(2));
-        } else if (page == 1) {
-            field(panel, 55, span, "heading", mark.title(), value -> caption(true, value));
-            field(panel, 78, span, "signature", mark.signature(), value -> caption(false, value));
-            button(panel, 100, span, label("corner" + mark.corner()), () -> updateMark(3));
+            boolean dateOnly = mark.template() == Watermark.Template.CCD;
+            button(panel, 77, span, label(key(mark.mode())), () -> updateMark(1))
+                    .active = !dateOnly && mark.template() != Watermark.Template.FILM;
+            button(panel, 100, span, label(key(mark.badge())), () -> updateMark(2)).active = !dateOnly;
+            int half = span / 2;
+            textButton(Slot.HEADING, panel, 123, half - 1, mark).active = !dateOnly;
+            textButton(Slot.SIGNATURE, panel + half, 123, half, mark).active = !dateOnly;
+            textButton(Slot.CAPTION, panel, 146, span, mark);
         } else {
             var info = photo.info();
-            if (info.describe().isBlank()) {
-                button(panel, 54, span, label("timeOnly"), this::rebuildWidgets).active = false;
+            if (mark.template() == Watermark.Template.CORNER) {
+                button(panel, 54, span, label("corner" + mark.corner()), () -> updateMark(3));
             }
-            markOption(54, "graphics", 4, mark.graphics(), info.graphics());
-            markOption(77, "biome", 5, mark.biome(), info.biome());
-            markOption(100, "world", 6, mark.world(), info.world());
-            markOption(123, "coords", 7, mark.coordinates(), info.coordinates());
+            if (info.describe().isBlank()) {
+                button(panel, 77, span, label("timeOnly"), this::rebuildWidgets).active = false;
+            }
+            markOption(77, "graphics", 4, mark.graphics(), info.graphics());
+            markOption(100, "biome", 5, mark.biome(), info.biome());
+            markOption(123, "world", 6, mark.world(), info.world());
+            markOption(146, "coords", 7, mark.coordinates(), info.coordinates());
         }
-        pages(3);
+        pages(2);
+    }
+
+    private Button textButton(Slot slot, int x, int y, int w, Watermark mark) {
+        var button = button(x, y, w, label(key(slot)), () -> openText(slot, x, y));
+        button.setTooltip(Tooltip.create(mark.value(slot).isBlank()
+                ? label("hidden") : Component.literal(mark.value(slot))));
+        return button;
     }
 
     private void markOption(int y, String key, int index, boolean enabled, String value) {
@@ -221,12 +257,75 @@ public final class EditorScreen extends PhotoScreen {
         }
     }
 
-    private void caption(boolean title, String value) {
-        var mark = session.state().mark();
-        session.change(state -> state.mark(new Watermark(mark.template(), mark.mode(), mark.badge(),
-                title ? value : mark.title(), title ? mark.signature() : value, mark.corner(), mark.graphics(),
-                mark.biome(), mark.world(), mark.coordinates())), false);
-        dirty = true;
+    private void openText(Slot slot, int x, int y) {
+        editing = slot;
+        popupX = x;
+        popupY = y;
+        custom = session.state().mark().value(slot);
+        source = CaptionSource.CUSTOM;
+        for (CaptionSource choice : CaptionSource.values()) {
+            if (choice != CaptionSource.CUSTOM && choice.resolve(photo, "").equals(custom) && !custom.isBlank()) {
+                source = choice;
+                break;
+            }
+        }
+        if (custom.isBlank()) {
+            source = CaptionSource.HIDDEN;
+        }
+        rebuildWidgets();
+    }
+
+    private void textPopup() {
+        popupX = Math.clamp(popupX, 6, width - 210);
+        popupY = Math.clamp(popupY, 6, height - 158);
+        int x = popupX + 4;
+        int y = popupY + 19;
+        presetButton(CaptionSource.PLAYER, x, y);
+        presetButton(CaptionSource.TIME, x + 99, y);
+        presetButton(CaptionSource.CAPTURED_WORLD, x, y + 22);
+        presetButton(CaptionSource.CURRENT_WORLD, x + 99, y + 22);
+        presetButton(CaptionSource.HIDDEN, x, y + 44);
+        button(x + 99, y + 44, 97, label("restore"), () -> {
+            source = CaptionSource.configured(editing);
+            custom = CaptionSource.defaultText(editing, photo);
+            rebuildWidgets();
+        });
+        input = field(x + 1, y + 68, 194, "custom", custom, value -> {
+            custom = value;
+            source = CaptionSource.CUSTOM;
+        });
+        button(x, y + 89, 196, label("makeDefault"), () -> applyText(true));
+        button(x, y + 111, 97, label("cancel"), this::closePopup);
+        button(x + 99, y + 111, 97, CommonComponents.GUI_DONE, () -> applyText(false));
+    }
+
+    private void presetButton(CaptionSource choice, int x, int y) {
+        String value = choice.resolve(photo, "");
+        var button = button(x, y, 97, label(key(choice)), () -> {
+            source = choice;
+            custom = value;
+            rebuildWidgets();
+        });
+        button.active = choice == CaptionSource.HIDDEN || !value.isBlank();
+        if (button.active && !value.isEmpty()) {
+            button.setTooltip(Tooltip.create(Component.literal(value)));
+        }
+    }
+
+    private void applyText(boolean saveDefault) {
+        if (saveDefault) {
+            source.save(editing, custom);
+        }
+        var updated = session.state().mark().withText(editing, custom);
+        editing = null;
+        input = null;
+        change(state -> state.mark(updated));
+    }
+
+    private void closePopup() {
+        editing = null;
+        input = null;
+        rebuildWidgets();
     }
 
     private void updateMark(int index) {
@@ -235,7 +334,7 @@ public final class EditorScreen extends PhotoScreen {
                 index == 0 ? next(mark.template(), Watermark.Template.values()) : mark.template(),
                 index == 1 ? next(mark.mode(), Palette.Mode.values()) : mark.mode(),
                 index == 2 ? next(mark.badge(), Watermark.Badge.values()) : mark.badge(),
-                mark.title(), mark.signature(), index == 3 ? (mark.corner() + 1) % 4 : mark.corner(),
+                mark.title(), mark.signature(), mark.caption(), index == 3 ? (mark.corner() + 1) % 4 : mark.corner(),
                 mark.graphics() ^ index == 4, mark.biome() ^ index == 5,
                 mark.world() ^ index == 6, mark.coordinates() ^ index == 7)));
     }
@@ -291,7 +390,11 @@ public final class EditorScreen extends PhotoScreen {
     private Callable<BufferedImage> export() {
         var state = session.state();
         Photo current = photo;
-        return () -> state.render(Images.read(current.path(), Integer.MAX_VALUE), current, badges::get, true);
+        return () -> {
+            var image = state.render(Images.read(current.path(), Integer.MAX_VALUE));
+            var mark = state.mark();
+            return mark == null ? image : mark.apply(image, current, badges.get(mark.badge()), fonts.get()).image();
+        };
     }
 
     private void save() {
@@ -300,6 +403,9 @@ public final class EditorScreen extends PhotoScreen {
         Photo current = photo;
         background(() -> Images.saveCopy(current, operation.call()),
                 path -> notice(label("saved", path.getFileName().toString())));
+    }
+
+    private record Preview(PhotoTexture.Pixels pixels, List<Watermark.Area> areas) {
     }
 
     private void renderPreview() {
@@ -315,15 +421,23 @@ public final class EditorScreen extends PhotoScreen {
         Photo current = photo;
         CanvasEdit stroke = points.isEmpty() || cropping ? null : stroke();
         background(() -> {
-            BufferedImage image = state.render(source, current, badges::get, showMark);
-            return PhotoTexture.Pixels.prepare(stroke == null ? image : stroke.apply(image));
+            BufferedImage image = state.render(source);
+            var mark = state.mark();
+            if (showMark && mark != null) {
+                var result = mark.apply(image, current, badges.get(mark.badge()), fonts.get());
+                return new Preview(PhotoTexture.Pixels.prepare(result.image()), result.areas());
+            }
+            return new Preview(PhotoTexture.Pixels.prepare(stroke == null ? image : stroke.apply(image)), List.of());
         }, image -> {
             if (request == generation) {
                 rendering = false;
                 if (preview != null) {
                     preview.close();
                 }
-                preview = new PhotoTexture(image);
+                preview = new PhotoTexture(image.pixels());
+                areas = image.areas();
+                imageWidth = image.pixels().width();
+                imageHeight = image.pixels().height();
             }
         });
     }
@@ -353,11 +467,56 @@ public final class EditorScreen extends PhotoScreen {
         } else {
             graphics.centeredText(font, label("loading"), panel / 2, height / 2, -1);
         }
+        if (editing != null) {
+            graphics.fill(0, 0, width, height, 0x66000000);
+            graphics.fill(popupX, popupY, popupX + 204, popupY + 154, 0xff17171b);
+            graphics.outline(popupX, popupY, 204, 154, 0xffa5a5a5);
+            graphics.centeredText(font, Component.empty().append(label(key(editing))).append(" · ")
+                    .append(label(key(source))), popupX + 102, popupY + 6, -1);
+        } else {
+            Watermark.Area area = areaAt(graphics.mouseX(), graphics.mouseY());
+            if (area != null) {
+                PhotoTexture.Bounds region = screenArea(area);
+                graphics.outline(region.x(), region.y(), region.width(), region.height(), 0xffffcc55);
+                String value = session.state().mark().value(area.slot());
+                Component hint = Component.literal(value).append("  ").append(label("editText"));
+                graphics.setTooltipForNextFrame(hint, graphics.mouseX(), graphics.mouseY());
+            }
+        }
         super.extractRenderState(graphics);
+    }
+
+    private PhotoTexture.Bounds screenArea(Watermark.Area area) {
+        int x = bounds.x() + area.x() * bounds.width() / imageWidth;
+        int y = bounds.y() + area.y() * bounds.height() / imageHeight;
+        return new PhotoTexture.Bounds(x - 2, y - 1, area.width() * bounds.width() / imageWidth + 4,
+                area.height() * bounds.height() / imageHeight + 2);
+    }
+
+    private Watermark.Area areaAt(double x, double y) {
+        if (tab == 1 && !comparing && bounds != null && session.state().mark() != null) {
+            for (var area : areas) {
+                if (screenArea(area).contains(x, y)) {
+                    return area;
+                }
+            }
+        }
+        return null;
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (editing != null) {
+            if (event.isEscape()) {
+                closePopup();
+                return true;
+            }
+            if (event.isConfirmation() && input.isFocused()) {
+                applyText(false);
+                return true;
+            }
+            return super.keyPressed(event);
+        }
         if (event.hasControlDownWithQuirk() && (event.input() == InputConstants.KEY_Z
                 || event.input() == InputConstants.KEY_Y)) {
             history(event.input() == InputConstants.KEY_Y);
@@ -368,6 +527,18 @@ public final class EditorScreen extends PhotoScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        if (editing != null) {
+            if (event.x() < popupX || event.x() > popupX + 204 || event.y() < popupY || event.y() > popupY + 154) {
+                closePopup();
+                return true;
+            }
+            return super.mouseClicked(event, twice);
+        }
+        var area = areaAt(event.x(), event.y());
+        if (area != null) {
+            openText(area.slot(), (int) event.x(), (int) event.y() + 3);
+            return true;
+        }
         if ((tab == 2 || cropping) && bounds != null && event.isLeftMouse() && bounds.contains(event.x(), event.y())) {
             clearFocus();
             if (tool == Tool.TEXT && !cropping && text.isBlank()) {
@@ -437,6 +608,7 @@ public final class EditorScreen extends PhotoScreen {
         }
         proxy = null;
         bounds = null;
+        areas = List.of();
         rendering = false;
         comparing = false;
     }

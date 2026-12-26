@@ -23,6 +23,14 @@ public final class GalleryConfig {
     public static final ForgeConfigSpec.EnumValue<Watermark.Badge> BADGE =
             BUILDER.defineEnum("defaultWatermarkBadge", Watermark.Badge.PLAYER_HEAD);
     public static final ForgeConfigSpec.ConfigValue<String> SIGNATURE = BUILDER.define("defaultSignature", "");
+    public static final ForgeConfigSpec.ConfigValue<String> HEADING = BUILDER.define("defaultHeading", "");
+    public static final ForgeConfigSpec.ConfigValue<String> CAPTION = BUILDER.define("defaultCaption", "");
+    public static final ForgeConfigSpec.EnumValue<CaptionSource> TITLE_SOURCE =
+            BUILDER.defineEnum("headingSource", CaptionSource.PLAYER);
+    public static final ForgeConfigSpec.EnumValue<CaptionSource> SIGNATURE_SOURCE =
+            BUILDER.defineEnum("signatureSource", CaptionSource.CUSTOM);
+    public static final ForgeConfigSpec.EnumValue<CaptionSource> CAPTION_SOURCE =
+            BUILDER.defineEnum("captionSource", CaptionSource.TIME);
     public static final ForgeConfigSpec SPEC = BUILDER.build();
 
     private GalleryConfig() {

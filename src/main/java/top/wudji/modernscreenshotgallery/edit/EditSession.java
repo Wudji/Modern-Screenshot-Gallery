@@ -1,13 +1,10 @@
 package top.wudji.modernscreenshotgallery.edit;
 
-import top.wudji.modernscreenshotgallery.library.Photo;
-
 import java.awt.image.BufferedImage;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 public final class EditSession {
     public static final class State {
@@ -59,14 +56,10 @@ public final class EditSession {
             mark = value;
         }
 
-        public BufferedImage render(BufferedImage source, Photo photo, Function<Watermark.Badge, BufferedImage> badge,
-                                    boolean showMark) {
+        public BufferedImage render(BufferedImage source) {
             var result = ColorGrade.apply(source, adjustments);
             for (CanvasEdit edit : edits) {
                 result = edit.apply(result);
-            }
-            if (showMark && mark != null) {
-                return mark.apply(result, photo, badge.apply(mark.badge()));
             }
             return result;
         }
