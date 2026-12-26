@@ -44,7 +44,7 @@ final class PreviewLoader {
         }, workers);
     }
 
-    CompletableFuture<Frame> load(Path path) {
+    void load(Path path) {
         if (path.equals(neighbor)) {
             neighbor = null;
             pending = ahead.thenApplyAsync(frame -> read(path, frame), workers);
@@ -52,7 +52,17 @@ final class PreviewLoader {
             clear();
             pending = CompletableFuture.supplyAsync(() -> read(path, null), workers);
         }
-        return pending;
+    }
+
+    Frame poll() {
+        if (pending == null || !pending.isDone()) {
+            return null;
+        }
+        try {
+            return pending.getNow(null);
+        } finally {
+            clear();
+        }
     }
 
     private Frame read(Path path, Frame cached) {

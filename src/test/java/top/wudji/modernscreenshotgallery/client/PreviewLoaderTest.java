@@ -15,7 +15,6 @@ import java.util.concurrent.CompletionException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PreviewLoaderTest {
     @TempDir Path folder;
@@ -44,9 +43,11 @@ class PreviewLoaderTest {
         loader.prefetch(path);
         drain();
         assertEquals(1, prepared);
-        var ready = loader.load(path);
+        loader.load(path);
+        assertNull(loader.poll());
         drain();
-        assertEquals(path, ready.join().photo().path());
+        assertEquals(path, loader.poll().photo().path());
+        assertNull(loader.poll());
         assertEquals(1, prepared);
         try (var files = Files.list(folder)) {
             assertEquals(1, files.count());
@@ -58,14 +59,14 @@ class PreviewLoaderTest {
         var first = screenshot("first", 12);
         var last = screenshot("last", 16);
         loader.prefetch(first);
-        var skipped = loader.load(first);
+        loader.load(first);
         for (int i = 0; i < 60; i++) {
             loader.load(folder.resolve("skip-" + i + ".png"));
         }
-        var visible = loader.load(last);
+        loader.load(last);
+        assertNull(loader.poll());
         drain();
-        assertTrue(skipped.isCancelled());
-        assertEquals(last, visible.join().photo().path());
+        assertEquals(last, loader.poll().photo().path());
         assertEquals(1, prepared);
         loader.prefetch(first);
         loader.clear();
@@ -79,15 +80,16 @@ class PreviewLoaderTest {
         loader.prefetch(path);
         drain();
         screenshot("next", 375);
-        var updated = loader.load(path);
+        loader.load(path);
         drain();
-        assertEquals(375, updated.join().pixels().width());
+        assertEquals(375, loader.poll().pixels().width());
         loader.prefetch(path);
         drain();
         Files.delete(path);
-        var missing = loader.load(path);
+        loader.load(path);
         drain();
-        assertThrows(CompletionException.class, missing::join);
+        assertThrows(CompletionException.class, loader::poll);
+        assertNull(loader.poll());
     }
 
     @Test
