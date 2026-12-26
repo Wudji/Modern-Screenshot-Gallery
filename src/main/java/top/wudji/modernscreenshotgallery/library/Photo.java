@@ -1,9 +1,11 @@
 package top.wudji.modernscreenshotgallery.library;
 
 import java.io.IOException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -14,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 import static top.wudji.modernscreenshotgallery.ModernScreenshotGallery.LOGGER;
 
@@ -22,19 +25,24 @@ public record Photo(Path path, long modified, long bytes, CaptureInfo info) {
 
     public static List<Photo> scan(Path folder) throws IOException {
         List<Photo> photos = new ArrayList<>();
-        try (var files = Files.newDirectoryStream(Files.createDirectories(folder))) {
-            for (Path file : files) {
-                String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
-                if (!name.matches(".+\\.(png|jpe?g|bmp)") || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-                    continue;
+        Files.walkFileTree(Files.createDirectories(folder), Set.of(), 1, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult visitFile(Path path, BasicFileAttributes attributes) {
+                String name = path.getFileName().toString().toLowerCase(Locale.ROOT);
+                if (attributes.isRegularFile() && (name.endsWith(".png") || name.endsWith(".jpg")
+                        || name.endsWith(".jpeg") || name.endsWith(".bmp"))) {
+                    photos.add(new Photo(path, attributes.lastModifiedTime().toMillis(), attributes.size(),
+                            CaptureInfo.EMPTY));
                 }
-                try {
-                    photos.add(load(file));
-                } catch (IOException error) {
-                    LOGGER.warn("Could not read {}", file, error);
-                }
+                return FileVisitResult.CONTINUE;
             }
-        }
+
+            @Override
+            public FileVisitResult visitFileFailed(Path path, IOException error) {
+                LOGGER.warn("Could not index {}", path, error);
+                return FileVisitResult.CONTINUE;
+            }
+        });
         return photos;
     }
 

@@ -1,13 +1,13 @@
 package top.wudji.modernscreenshotgallery.client;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import top.wudji.modernscreenshotgallery.client.editor.EditorScreen;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import top.wudji.modernscreenshotgallery.client.editor.EditorScreen;
 import top.wudji.modernscreenshotgallery.library.Images;
 import top.wudji.modernscreenshotgallery.library.Photo;
 
@@ -18,6 +18,8 @@ public final class PreviewScreen extends PhotoScreen {
     private final List<Photo> photos;
     private int index;
     private PhotoTexture texture;
+    private Photo loaded;
+    private volatile int requested;
     private String dimensions = "";
     private double zoom = 1;
     private double panX;
@@ -35,15 +37,26 @@ public final class PreviewScreen extends PhotoScreen {
     }
 
     private Photo photo() {
-        return photos.get(index);
+        return loaded != null ? loaded : photos.get(index);
     }
 
     @Override
     public void added() {
         Photo current = photo();
         int request = ++generation;
-        background(() -> Images.read(current.path(), 8192), image -> {
-            if (request == generation) {
+        requested = request;
+        background(() -> {
+            if (requested != request) {
+                return null;
+            }
+            return Photo.load(current.path());
+        }, result -> {
+            if (request == generation && result != null) {
+                loaded = result;
+            }
+        });
+        background(() -> requested == request ? Images.read(current.path(), 8192) : null, image -> {
+            if (request == generation && image != null) {
                 dimensions = image.getWidth() + " × " + image.getHeight();
                 texture = new PhotoTexture(image);
             }
@@ -118,6 +131,7 @@ public final class PreviewScreen extends PhotoScreen {
 
     private void change(int delta) {
         removed();
+        loaded = null;
         index = Math.floorMod(index + delta, photos.size());
         reset();
         dimensions = "";
@@ -198,6 +212,7 @@ public final class PreviewScreen extends PhotoScreen {
 
     @Override
     public void removed() {
+        requested = -1;
         if (texture != null) {
             texture.close();
             texture = null;

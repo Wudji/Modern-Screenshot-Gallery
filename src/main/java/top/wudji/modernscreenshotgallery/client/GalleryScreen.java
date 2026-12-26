@@ -10,19 +10,35 @@ import net.minecraft.network.chat.Component;
 import top.wudji.modernscreenshotgallery.client.config.ConfigScreen;
 import top.wudji.modernscreenshotgallery.client.config.GalleryConfig;
 import top.wudji.modernscreenshotgallery.library.Photo;
+import top.wudji.modernscreenshotgallery.library.PngMetadata;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import static top.wudji.modernscreenshotgallery.ModernScreenshotGallery.LOGGER;
 
 public final class GalleryScreen extends PhotoScreen {
     private static final int TOP = 30;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm");
     private static final String[] SORTS = {"latest", "oldest", "alphabetical", "favorites"};
+    private static final ExecutorService SEARCH = Executors.newSingleThreadExecutor(
+            Thread.ofPlatform().daemon().name("Gallery search").factory());
+    private final Map<Photo, String> dates = new HashMap<>();
+    private final Map<Photo, String> metadata = new ConcurrentHashMap<>();
+    private Future<?> search;
+    private int queryId;
     private final Set<Photo> selected = new HashSet<>();
     private List<Photo> photos = List.of();
     private List<Photo> matches = List.of();
@@ -57,6 +73,8 @@ public final class GalleryScreen extends PhotoScreen {
             if (request == generation) {
                 loading = false;
                 photos = result;
+                dates.clear();
+                metadata.keySet().retainAll(new HashSet<>(photos));
                 filter();
             }
         });
@@ -111,11 +129,67 @@ public final class GalleryScreen extends PhotoScreen {
         } else if (sort == 2) {
             order = Comparator.comparing(Photo::name, String.CASE_INSENSITIVE_ORDER);
         }
-        matches = photos.stream().filter(photo -> sort != 3 || Favorites.contains(photo.name()))
-                .filter(photo -> term.isEmpty() || (photo.name() + " " + photo.info().describe())
-                        .toLowerCase(Locale.ROOT).contains(term))
+        if (search != null) {
+            search.cancel(true);
+        }
+        int request = ++queryId;
+        List<Photo> candidates = photos.stream().filter(photo -> sort != 3 || Favorites.contains(photo.name()))
                 .sorted(order.thenComparing(Photo::name)).toList();
-        selected.retainAll(matches);
+        if (term.isEmpty()) {
+            showMatches(candidates);
+        } else {
+            search = SEARCH.submit(() -> search(candidates, term, request));
+        }
+    }
+
+    private void search(List<Photo> candidates, String term, int request) {
+        List<Photo> names = candidates.stream()
+                .filter(photo -> photo.name().toLowerCase(Locale.ROOT).contains(term)).toList();
+        publish(names, request);
+        Set<Photo> results = new HashSet<>(names);
+        long update = System.nanoTime();
+        for (Photo photo : candidates) {
+            if (Thread.currentThread().isInterrupted()) {
+                return;
+            }
+            if (!results.contains(photo) && metadata.computeIfAbsent(photo, this::details).contains(term)) {
+                results.add(photo);
+                if (System.nanoTime() - update > 200_000_000L) {
+                    publish(candidates.stream().filter(results::contains).toList(), request);
+                    update = System.nanoTime();
+                }
+            }
+        }
+        if (results.size() > names.size()) {
+            publish(candidates.stream().filter(results::contains).toList(), request);
+        }
+    }
+
+    private String details(Photo photo) {
+        if (photo.name().toLowerCase(Locale.ROOT).endsWith(".png")) {
+            try {
+                var info = PngMetadata.read(photo.path());
+                return info == null ? "" : info.describe().toLowerCase(Locale.ROOT);
+            } catch (IOException error) {
+                LOGGER.debug("Cannot search {}", photo.path(), error);
+            }
+        }
+        return "";
+    }
+
+    private void publish(List<Photo> results, int request) {
+        minecraft.execute(() -> {
+            if (request == queryId && minecraft.gui.screen() == this) {
+                showMatches(results);
+            }
+        });
+    }
+
+    private void showMatches(List<Photo> results) {
+        matches = results;
+        if (!selected.isEmpty()) {
+            selected.retainAll(new HashSet<>(matches));
+        }
         scroll = Math.min(scroll, maxScroll());
     }
 
@@ -192,7 +266,7 @@ public final class GalleryScreen extends PhotoScreen {
             graphics.centeredText(font, Favorites.contains(photo.name()) ? "★" : "☆", x + cellWidth - 10, y + 6, 0xffffd559);
         }
         graphics.centeredText(font, font.plainSubstrByWidth(photo.name(), cellWidth - 5), center, y + h + 6, -1);
-        String date = DATE.format(photo.taken());
+        String date = dates.computeIfAbsent(photo, key -> DATE.format(key.taken()));
         if (font.width(date) < cellWidth - 4) {
             graphics.centeredText(font, date, center, y + h + 16, 0xffaaaaaa);
         }
@@ -258,6 +332,9 @@ public final class GalleryScreen extends PhotoScreen {
 
     @Override
     public void removed() {
+        if (search != null) {
+            search.cancel(true);
+        }
         thumbnails.close();
     }
 }

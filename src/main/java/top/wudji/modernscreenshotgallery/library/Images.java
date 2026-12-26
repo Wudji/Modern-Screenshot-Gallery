@@ -1,19 +1,21 @@
 package top.wudji.modernscreenshotgallery.library;
 
-import javax.imageio.ImageIO;
-import javax.imageio.stream.FileImageInputStream;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import javax.imageio.ImageIO;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 
 public final class Images {
     private Images() {
     }
 
     public static BufferedImage read(Path path, int limit) throws IOException {
-        try (var input = new FileImageInputStream(path.toFile())) {
+        try (var stream = new BufferedInputStream(Files.newInputStream(path), 65536);
+             var input = new MemoryCacheImageInputStream(stream)) {
             var readers = ImageIO.getImageReaders(input);
             if (!readers.hasNext()) {
                 throw new IOException("Unsupported image " + path);

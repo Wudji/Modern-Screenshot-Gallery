@@ -10,9 +10,9 @@ import net.minecraft.network.chat.Component;
 import top.wudji.modernscreenshotgallery.client.PhotoScreen;
 import top.wudji.modernscreenshotgallery.client.PhotoTexture;
 import top.wudji.modernscreenshotgallery.client.config.GalleryConfig;
-import top.wudji.modernscreenshotgallery.edit.CanvasEdit;
 import top.wudji.modernscreenshotgallery.edit.CanvasEdit.Point;
 import top.wudji.modernscreenshotgallery.edit.CanvasEdit.Tool;
+import top.wudji.modernscreenshotgallery.edit.CanvasEdit;
 import top.wudji.modernscreenshotgallery.edit.ColorGrade;
 import top.wudji.modernscreenshotgallery.edit.EditSession;
 import top.wudji.modernscreenshotgallery.edit.Palette;
@@ -32,7 +32,7 @@ public final class EditorScreen extends PhotoScreen {
     private static final String[] SLIDERS = {"exposure", "contrast", "highlights", "shadows", "saturation",
             "vibrance", "temperature", "tint", "vignette", "sharpen"};
     private static final int[] COLORS = {0xff4848, 0xff9b38, 0xffdf37, 0x58d876, 0x47cfff, 0xb377fa, 0xffffff, 0x121212};
-    private final Photo photo;
+    private Photo photo;
     private final EditSession session = new EditSession();
     private final Badges badges = new Badges(minecraft);
     private final List<Point> points = new ArrayList<>();
@@ -64,7 +64,15 @@ public final class EditorScreen extends PhotoScreen {
     @Override
     public void added() {
         int request = ++generation;
-        background(() -> Images.read(photo.path(), 1280), image -> {
+        var path = photo.path();
+        background(() -> Photo.load(path), result -> {
+            if (generation == request) {
+                photo = result;
+                rebuildWidgets();
+                dirty = true;
+            }
+        });
+        background(() -> Images.read(path, 1280), image -> {
             if (generation == request) {
                 proxy = image;
                 original = new PhotoTexture(image);
