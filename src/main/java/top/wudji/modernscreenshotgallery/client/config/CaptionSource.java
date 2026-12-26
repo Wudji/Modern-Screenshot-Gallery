@@ -5,16 +5,30 @@ import top.wudji.modernscreenshotgallery.edit.Watermark;
 import top.wudji.modernscreenshotgallery.edit.Watermark.Slot;
 import top.wudji.modernscreenshotgallery.library.Photo;
 
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
+
 public enum CaptionSource {
-    PLAYER, AUTO_WORLD, CAPTURED_WORLD, CURRENT_WORLD, TIME, CUSTOM, HIDDEN;
+    PLAYER, AUTO_WORLD, CAPTURED_WORLD, CURRENT_WORLD, TIME, CUSTOM, HIDDEN,
+    CAPTURED_GRAPHICS, CAPTURED_BIOME, CAPTURED_COORDS;
+
+    public static List<CaptionSource> captured(Photo photo) {
+        return Stream.of(CAPTURED_WORLD, CAPTURED_GRAPHICS, CAPTURED_BIOME, CAPTURED_COORDS)
+                .filter(choice -> !choice.resolve(photo, "").isBlank())
+                .toList();
+    }
 
     public String resolve(Photo photo, String custom) {
-        Minecraft client = Minecraft.getInstance();
         return switch (this) {
-            case PLAYER -> client.getGameProfile().name();
+            case PLAYER -> Minecraft.getInstance().getGameProfile().name();
             case AUTO_WORLD -> photo.info().worldOr(CURRENT_WORLD.resolve(photo, ""));
-            case CAPTURED_WORLD -> photo.info().world() == null ? "" : photo.info().world();
+            case CAPTURED_WORLD -> Objects.toString(photo.info().world(), "");
+            case CAPTURED_GRAPHICS -> Objects.toString(photo.info().graphics(), "");
+            case CAPTURED_BIOME -> Objects.toString(photo.info().biome(), "");
+            case CAPTURED_COORDS -> Objects.toString(photo.info().coordinates(), "");
             case CURRENT_WORLD -> {
+                Minecraft client = Minecraft.getInstance();
                 if (client.getSingleplayerServer() != null) {
                     yield client.getSingleplayerServer().getWorldData().getLevelName();
                 }
