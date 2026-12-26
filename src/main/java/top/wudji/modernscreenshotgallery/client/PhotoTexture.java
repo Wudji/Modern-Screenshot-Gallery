@@ -4,23 +4,15 @@ import com.mojang.blaze3d.platform.NativeImage;
 //? if >=26.4 {
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.texture.TextureResources;
-//?} else if >=26.1 {
+//?} else if >=1.21.11 {
 /*import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
-import java.util.concurrent.atomic.AtomicLong;
-*///?} else if >=1.21.11 {
-/*import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier;
+import org.lwjgl.system.MemoryUtil;
 import java.util.concurrent.atomic.AtomicLong;
 *///?} else {
 /*import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 *///?}
@@ -35,10 +27,8 @@ public final class PhotoTexture implements AutoCloseable {
     //?} else if >=1.21.11 {
     /*private static final AtomicLong IDS = new AtomicLong();
     private final Identifier id;
-    private final DynamicTexture texture;
     *///?} else {
     /*private final ResourceLocation id;
-    private final DynamicTexture texture;
     *///?}
     private final int width;
     private final int height;
@@ -67,14 +57,8 @@ public final class PhotoTexture implements AutoCloseable {
         }
         //?} else if >=1.21.11 {
         /*var pixels = new NativeImage(NativeImage.Format.RGBA, width, height, false);
-        for (int y = 0; y < height; y++) {
-            int row = y * width;
-            for (int x = 0; x < width; x++) {
-                pixels.setPixelABGR(x, y, image.abgr[row + x]);
-            }
-        }
-        texture = new DynamicTexture(() -> "Gallery", pixels);
-        texture.upload();
+        MemoryUtil.memIntBuffer(pixels.getPointer(), width * height).put(image.abgr);
+        var texture = new DynamicTexture(() -> "Gallery", pixels);
         id = McCompat.id(MOD_ID, "dynamic/photo_" + IDS.incrementAndGet());
         Minecraft.getInstance().getTextureManager().register(id, texture);
         *///?} else {
@@ -85,9 +69,7 @@ public final class PhotoTexture implements AutoCloseable {
                 pixels.setPixelRGBA(x, y, image.abgr[row + x]);
             }
         }
-        texture = new DynamicTexture(pixels);
-        texture.upload();
-        id = Minecraft.getInstance().getTextureManager().register("msg_photo", texture);
+        id = Minecraft.getInstance().getTextureManager().register("msg_photo", new DynamicTexture(pixels));
         *///?}
     }
 
@@ -140,7 +122,6 @@ public final class PhotoTexture implements AutoCloseable {
         texture.close();
         //?} else {
         /*Minecraft.getInstance().getTextureManager().release(id);
-        texture.close();
         *///?}
     }
 }
