@@ -1,4 +1,27 @@
 {
   "modmenu.nameTranslation.modern_screenshot_gallery": "Modern Screenshot Gallery",
-  "modern_screenshot_gallery.name": "Modern Screenshot Gallery"
+  "modern_screenshot_gallery.name": "Modern Screenshot Gallery",
+  "key.modern_screenshot_gallery.open": "Open screenshot gallery",
+  "modern_screenshot_gallery.search": "File, biome or world",
+  "modern_screenshot_gallery.latest": "Newest",
+  "modern_screenshot_gallery.oldest": "Oldest",
+  "modern_screenshot_gallery.alphabetical": "Name",
+  "modern_screenshot_gallery.favorites": "Favorites",
+  "modern_screenshot_gallery.refresh": "Reload",
+  "modern_screenshot_gallery.folder": "Folder",
+  "modern_screenshot_gallery.select": "Select",
+  "modern_screenshot_gallery.export": "Export",
+  "modern_screenshot_gallery.delete": "Delete",
+  "modern_screenshot_gallery.confirmDelete": "Permanently delete %s screenshot(s)?",
+  "modern_screenshot_gallery.cancel": "Cancel",
+  "modern_screenshot_gallery.count": "%s photos",
+  "modern_screenshot_gallery.loading": "Loading…",
+  "modern_screenshot_gallery.empty": "No screenshots found",
+  "modern_screenshot_gallery.failed": "Failed · %s",
+  "modern_screenshot_gallery.rename": "Rename",
+  "modern_screenshot_gallery.info": "Info",
+  "modern_screenshot_gallery.favorite": "Favorite",
+  "modern_screenshot_gallery.unfavorite": "Unstar",
+  "modern_screenshot_gallery.reset": "Reset",
+  "modern_screenshot_gallery.save": "Save"
 }

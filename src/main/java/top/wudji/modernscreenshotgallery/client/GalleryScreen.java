@@ -1,0 +1,261 @@
+package top.wudji.modernscreenshotgallery.client;
+
+import com.mojang.blaze3d.Blaze3D;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import top.wudji.modernscreenshotgallery.client.config.GalleryConfig;
+import top.wudji.modernscreenshotgallery.library.Photo;
+
+import java.nio.file.Files;
+import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+public final class GalleryScreen extends PhotoScreen {
+    private static final int TOP = 30;
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm");
+    private static final String[] SORTS = {"latest", "oldest", "alphabetical", "favorites"};
+    private final GalleryConfig config = GalleryConfig.get();
+    private final Set<Photo> selected = new HashSet<>();
+    private List<Photo> photos = List.of();
+    private List<Photo> matches = List.of();
+    private Thumbnails thumbnails;
+    private String query = "";
+    private boolean loading;
+    private boolean selecting;
+    private int sort;
+    private int scroll;
+    private int generation;
+    private int cellWidth;
+    private int rowHeight;
+
+    public GalleryScreen(Screen parent) {
+        super(parent, "name");
+    }
+
+    @Override
+    public void added() {
+        refresh();
+    }
+
+    private void refresh() {
+        if (thumbnails != null) {
+            thumbnails.close();
+        }
+        thumbnails = new Thumbnails();
+        loading = true;
+        int request = ++generation;
+        background(() -> Photo.scan(folder), result -> {
+            if (request == generation) {
+                loading = false;
+                photos = result;
+                filter();
+            }
+        });
+    }
+
+    @Override
+    protected void failure(Exception error) {
+        loading = false;
+        super.failure(error);
+    }
+
+    @Override
+    protected void init() {
+        int right = width - 6;
+        field(7, 6, right - 207, "search", query, text -> {
+            query = text;
+            scroll = 0;
+            filter();
+        });
+        button(right - 196, 5, 67, label(SORTS[sort]), () -> {
+            sort = (sort + 1) % SORTS.length;
+            scroll = 0;
+            filter();
+            rebuildWidgets();
+        });
+        button(right - 126, 5, 40, label("refresh"), this::refresh);
+        button(right - 83, 5, 42, label("folder"), () -> Blaze3D.openPath(folder));
+        button(6, height - 25, 20, Component.literal("−"), () -> resizeGrid(-1));
+        button(46, height - 25, 20, Component.literal("+"), () -> resizeGrid(1));
+        button(72, height - 25, 56, label(selecting ? "cancel" : "select"), () -> {
+            selecting = !selecting;
+            selected.clear();
+            rebuildWidgets();
+        });
+        if (selecting) {
+            button(131, height - 25, 52, label("delete"), this::deleteSelected).active = !selected.isEmpty();
+            button(186, height - 25, 54, label("export"), this::exportSelected).active = !selected.isEmpty();
+        }
+        button(width - 76, height - 25, 70, CommonComponents.GUI_DONE, this::onClose);
+        cellWidth = (width - 16) / config.columns();
+        rowHeight = (cellWidth - 6) * 9 / 16 + 26;
+        scroll = Math.min(scroll, maxScroll());
+    }
+
+    private void filter() {
+        String term = query.strip().toLowerCase(Locale.ROOT);
+        Comparator<Photo> order = Comparator.comparingLong(Photo::modified).reversed();
+        if (sort == 1) {
+            order = order.reversed();
+        } else if (sort == 2) {
+            order = Comparator.comparing(Photo::name, String.CASE_INSENSITIVE_ORDER);
+        }
+        matches = photos.stream().filter(photo -> sort != 3 || config.favorite(photo.name()))
+                .filter(photo -> term.isEmpty() || (photo.name() + " " + photo.info().describe())
+                        .toLowerCase(Locale.ROOT).contains(term))
+                .sorted(order.thenComparing(Photo::name)).toList();
+        selected.retainAll(matches);
+        scroll = Math.min(scroll, maxScroll());
+    }
+
+    private int maxScroll() {
+        return Math.max(0, Math.ceilDiv(matches.size(), config.columns()) * rowHeight - (height - TOP * 2));
+    }
+
+    private void resizeGrid(int delta) {
+        int first = scroll / rowHeight * config.columns();
+        config.columns(config.columns() + delta);
+        rebuildWidgets();
+        scroll = Math.min(maxScroll(), first / config.columns() * rowHeight);
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        if (minecraft.hasControlDown()) {
+            resizeGrid(dy > 0 ? -1 : 1);
+        } else {
+            scroll = Math.clamp(scroll - (int) (dy * Math.max(18, rowHeight / 3)), 0, maxScroll());
+        }
+        return true;
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int bottom = height - TOP;
+        graphics.fill(5, TOP - 2, width - 5, bottom + 2, 0xba050507);
+        graphics.centeredText(font, String.valueOf(config.columns()), 36, height - 19, -1);
+        if (!selecting) {
+            graphics.centeredText(font, label("count", matches.size()), (width + 50) / 2, height - 19, -1);
+        } else if (width > 355) {
+            graphics.text(font, String.valueOf(selected.size()), 245, height - 19, -1);
+        }
+        if (matches.isEmpty()) {
+            graphics.centeredText(font, label(loading ? "loading" : "empty"), width / 2, height / 2, -1);
+        }
+        int columns = config.columns();
+        int rows = Math.ceilDiv(bottom - TOP + scroll % rowHeight, rowHeight);
+        thumbnails.beginFrame(rows * columns);
+        graphics.enableScissor(5, TOP, width - 5, bottom);
+        int start = scroll / rowHeight * columns;
+        for (int i = start; i < Math.min(matches.size(), start + rows * columns); i++) {
+            int x = 8 + i % columns * cellWidth;
+            int y = TOP + i / columns * rowHeight - scroll;
+            drawPhoto(graphics, matches.get(i), x, y);
+        }
+        graphics.disableScissor();
+        if (maxScroll() > 0) {
+            int track = bottom - TOP;
+            int size = Math.max(8, track * track / (maxScroll() + track));
+            int y = TOP + (int) ((long) scroll * (track - size) / maxScroll());
+            graphics.fill(width - 7, y, width - 5, y + size, 0xffbbbbbb);
+        }
+        super.extractRenderState(graphics);
+    }
+
+    private void drawPhoto(GuiGraphicsExtractor graphics, Photo photo, int x, int y) {
+        int center = x + cellWidth / 2;
+        int h = rowHeight - 26;
+        boolean hover = graphics.mouseX() >= x && graphics.mouseX() < x + cellWidth
+                && graphics.mouseY() >= Math.max(TOP, y) && graphics.mouseY() < Math.min(height - TOP, y + rowHeight);
+        graphics.fill(x + 2, y + 2, x + cellWidth - 2, y + h + 4, 0xff151515);
+        PhotoTexture texture = thumbnails.get(photo);
+        if (texture != null) {
+            texture.draw(graphics, center, y + 3 + h / 2, cellWidth - 6, h);
+        } else {
+            graphics.centeredText(font, thumbnails.failed(photo) ? "!" : "…", center, y + h / 2, 0xffaaaaaa);
+        }
+        if (hover || selected.contains(photo)) {
+            graphics.outline(x + 1, y + 1, cellWidth - 2, h + 4, selected.contains(photo) ? 0xffffce50 : -1);
+        }
+        if (hover || config.favorite(photo.name())) {
+            graphics.fill(x + cellWidth - 16, y + 3, x + cellWidth - 3, y + 16, 0x99000000);
+            graphics.centeredText(font, config.favorite(photo.name()) ? "★" : "☆", x + cellWidth - 10, y + 6, 0xffffd559);
+        }
+        graphics.centeredText(font, font.plainSubstrByWidth(photo.name(), cellWidth - 5), center, y + h + 6, -1);
+        String date = DATE.format(photo.taken());
+        if (font.width(date) < cellWidth - 4) {
+            graphics.centeredText(font, date, center, y + h + 16, 0xffaaaaaa);
+        }
+        if (hover) {
+            graphics.setTooltipForNextFrame(Component.literal(photo.name() + " · " + date), graphics.mouseX(), graphics.mouseY());
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        int x = (int) event.x() - 8;
+        int y = (int) event.y() - TOP + scroll;
+        if (x < 0 || x >= cellWidth * config.columns() || event.y() < TOP || event.y() >= height - TOP) {
+            return super.mouseClicked(event, twice);
+        }
+        int index = y / rowHeight * config.columns() + x / cellWidth;
+        if (index >= matches.size()) {
+            return false;
+        }
+        Photo photo = matches.get(index);
+        if (selecting) {
+            if (!selected.add(photo)) {
+                selected.remove(photo);
+            }
+            rebuildWidgets();
+        } else if (x % cellWidth >= cellWidth - 17 && y % rowHeight < 18) {
+            config.toggle(photo.name());
+            filter();
+        } else {
+            minecraft.gui.setScreen(new PreviewScreen(this, matches, index, event.isRightMouse()));
+        }
+        return true;
+    }
+
+    private void deleteSelected() {
+        var batch = List.copyOf(selected);
+        minecraft.gui.setScreen(new ConfirmScreen(yes -> {
+            minecraft.gui.setScreen(this);
+            if (yes) {
+                background(() -> {
+                    for (Photo photo : batch) {
+                        Files.delete(photo.path());
+                    }
+                    return batch;
+                }, deleted -> {
+                    deleted.forEach(photo -> config.replaced(photo.name(), null));
+                    refresh();
+                });
+            }
+        }, label("delete"), label("confirmDelete", batch.size())));
+    }
+
+    private void exportSelected() {
+        var batch = List.copyOf(selected);
+        background(() -> {
+            var output = Files.createTempDirectory(folder, "export-");
+            for (Photo photo : batch) {
+                Files.copy(photo.path(), output.resolve(photo.name()));
+            }
+            return output;
+        }, Blaze3D::openPath);
+    }
+
+    @Override
+    public void removed() {
+        thumbnails.close();
+    }
+}

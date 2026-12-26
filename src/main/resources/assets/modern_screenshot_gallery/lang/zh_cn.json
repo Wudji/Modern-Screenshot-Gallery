@@ -1,4 +1,27 @@
 {
   "modmenu.nameTranslation.modern_screenshot_gallery": "Modern Screenshot Gallery",
-  "modern_screenshot_gallery.name": "现代截图相册"
+  "modern_screenshot_gallery.name": "现代截图相册",
+  "key.modern_screenshot_gallery.open": "打开截图相册",
+  "modern_screenshot_gallery.search": "文件名、群系或世界",
+  "modern_screenshot_gallery.latest": "最新",
+  "modern_screenshot_gallery.oldest": "最早",
+  "modern_screenshot_gallery.alphabetical": "名称",
+  "modern_screenshot_gallery.favorites": "仅收藏",
+  "modern_screenshot_gallery.refresh": "刷新",
+  "modern_screenshot_gallery.folder": "目录",
+  "modern_screenshot_gallery.select": "多选",
+  "modern_screenshot_gallery.export": "导出",
+  "modern_screenshot_gallery.delete": "删除",
+  "modern_screenshot_gallery.confirmDelete": "永久删除 %s 张截图？",
+  "modern_screenshot_gallery.cancel": "取消",
+  "modern_screenshot_gallery.count": "共 %s 张",
+  "modern_screenshot_gallery.loading": "加载中…",
+  "modern_screenshot_gallery.empty": "没有找到截图",
+  "modern_screenshot_gallery.failed": "操作失败 · %s",
+  "modern_screenshot_gallery.rename": "重命名",
+  "modern_screenshot_gallery.info": "信息",
+  "modern_screenshot_gallery.favorite": "收藏",
+  "modern_screenshot_gallery.unfavorite": "取消收藏",
+  "modern_screenshot_gallery.reset": "重置",
+  "modern_screenshot_gallery.save": "保存"
 }
