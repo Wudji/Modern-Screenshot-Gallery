@@ -1,6 +1,8 @@
 package top.wudji.modernscreenshotgallery.client.config;
 
 import net.minecraftforge.common.ForgeConfigSpec;
+import top.wudji.modernscreenshotgallery.edit.Palette;
+import top.wudji.modernscreenshotgallery.edit.Watermark;
 
 public final class GalleryConfig {
     private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
@@ -14,6 +16,13 @@ public final class GalleryConfig {
     public static final ForgeConfigSpec.BooleanValue BIOME = BUILDER.define("metadataIncludeBiome", true);
     public static final ForgeConfigSpec.BooleanValue WORLD = BUILDER.define("metadataIncludeWorldName", false);
     public static final ForgeConfigSpec.BooleanValue COORDS = BUILDER.define("metadataIncludeCoordinates", false);
+    public static final ForgeConfigSpec.EnumValue<Watermark.Template> TEMPLATE =
+            BUILDER.defineEnum("defaultWatermarkTemplate", Watermark.Template.FLAGSHIP_BAR);
+    public static final ForgeConfigSpec.EnumValue<Palette.Mode> PALETTE =
+            BUILDER.defineEnum("defaultWatermarkPaletteMode", Palette.Mode.AMBIENT_LIGHT);
+    public static final ForgeConfigSpec.EnumValue<Watermark.Badge> BADGE =
+            BUILDER.defineEnum("defaultWatermarkBadge", Watermark.Badge.PLAYER_HEAD);
+    public static final ForgeConfigSpec.ConfigValue<String> SIGNATURE = BUILDER.define("defaultSignature", "");
     public static final ForgeConfigSpec SPEC = BUILDER.build();
 
     private GalleryConfig() {

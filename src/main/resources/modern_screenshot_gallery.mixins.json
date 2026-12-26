@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "top.wudji.modernscreenshotgallery.client.mixin",
   "compatibilityLevel": "JAVA_${java_version}",
-  "client": ["MinecraftMixin", "ChatScreenMixin"],
+  "client": ["MinecraftMixin", "ChatScreenMixin", "SkinManagerMixin"],
   "injectors": {
     "defaultRequire": 1
   }
