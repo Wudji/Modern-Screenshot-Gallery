@@ -47,6 +47,10 @@ public final class GalleryScreen extends PhotoScreen {
     private Button deleteButton;
     private boolean loading;
     private boolean selecting;
+    private DragSelection drag;
+    private double dragX;
+    private double dragY;
+    private long lastDragFrame;
     private int sort;
     private int scroll;
     private int scrollTarget;
@@ -90,6 +94,7 @@ public final class GalleryScreen extends PhotoScreen {
 
     @Override
     protected void init() {
+        drag = null;
         menu.clear();
         int right = width - 6;
         addRenderableWidget(SpriteIconButton.builder(label(key(range)), button -> openRanges(), false)
@@ -180,6 +185,7 @@ public final class GalleryScreen extends PhotoScreen {
     }
 
     private void showMatches(List<Photo> results) {
+        drag = null;
         loading = false;
         matches = results;
         if (!selected.isEmpty()) {
@@ -219,6 +225,13 @@ public final class GalleryScreen extends PhotoScreen {
         if (minecraft.hasControlDown()) {
             resizeGrid(dy > 0 ? -1 : 1);
         } else {
+            if (drag != null) {
+                dragX = x;
+                dragY = y;
+                if (lastDragFrame == 0) {
+                    lastDragFrame = System.nanoTime();
+                }
+            }
             if (scroll == scrollTarget) {
                 lastScrollFrame = System.nanoTime();
             }
@@ -229,11 +242,24 @@ public final class GalleryScreen extends PhotoScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
+        if (drag != null && !minecraft.isWindowActive()) {
+            drag = null;
+        }
         if (scroll != scrollTarget) {
             long now = System.nanoTime();
             double distance = (scrollTarget - scroll) * (1 - Math.exp((lastScrollFrame - now) / 55_000_000.0));
             scroll += (int) Math.copySign(Math.ceil(Math.abs(distance)), distance);
             lastScrollFrame = now;
+        }
+        if (drag != null && lastDragFrame != 0) {
+            long now = System.nanoTime();
+            int delta = drag.scrollStep((int) dragY - TOP, height - 2 * TOP, now - lastDragFrame);
+            lastDragFrame = now;
+            if (delta != 0) {
+                scroll = Math.clamp(scroll + delta, 0, maxScroll());
+                scrollTarget = scroll;
+            }
+            updateDragSelection();
         }
         int bottom = height - TOP;
         graphics.fill(5, TOP - 2, width - 5, bottom + 2, 0xba050507);
@@ -293,13 +319,14 @@ public final class GalleryScreen extends PhotoScreen {
         if (font.width(date) < cellWidth - 4) {
             graphics.centeredText(font, date, center, y + h + 16, 0xffaaaaaa);
         }
-        if (hover && menu.isEmpty()) {
+        if (hover && menu.isEmpty() && drag == null) {
             graphics.setTooltipForNextFrame(Component.literal(photo.name() + " · " + date), graphics.mouseX(), graphics.mouseY());
         }
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        drag = null;
         if (!menu.isEmpty()) {
             if (menu.stream().anyMatch(button -> button.isMouseOver(event.x(), event.y()))) {
                 return super.mouseClicked(event, twice);
@@ -319,9 +346,14 @@ public final class GalleryScreen extends PhotoScreen {
         }
         Photo photo = matches.get(index);
         if (selecting) {
-            if (!selected.add(photo)) {
-                selected.remove(photo);
+            if (!event.isLeftMouse()) {
+                return false;
             }
+            clearFocus();
+            drag = new DragSelection(matches, selected, index);
+            dragX = event.x();
+            dragY = event.y();
+            lastDragFrame = 0;
             updateSelection();
         } else if (event.isRightMouse()) {
             openMenu(photo, (int) event.x(), (int) event.y());
@@ -332,6 +364,50 @@ public final class GalleryScreen extends PhotoScreen {
             minecraft.gui.setScreen(new PreviewScreen(this, matches, index));
         }
         return true;
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (drag == null || !event.isLeftMouse()) {
+            return super.mouseDragged(event, dx, dy);
+        }
+        moveDrag(event.x(), event.y());
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (drag == null || !event.isLeftMouse()) {
+            return super.mouseReleased(event);
+        }
+        moveDrag(event.x(), event.y());
+        drag = null;
+        return true;
+    }
+
+    private void moveDrag(double x, double y) {
+        if (lastDragFrame == 0) {
+            if (Math.abs(x - dragX) < 3 && Math.abs(y - dragY) < 3) {
+                return;
+            }
+            lastDragFrame = System.nanoTime();
+        }
+        dragX = x;
+        dragY = y;
+        updateDragSelection();
+    }
+
+    private void updateDragSelection() {
+        if (matches.isEmpty() || height <= TOP * 2 || cellWidth <= 0 || rowHeight <= 0) {
+            return;
+        }
+        int column = Math.clamp(Math.floorDiv((int) dragX - 8, cellWidth), 0, columns - 1);
+        int y = Math.clamp((int) dragY, TOP, height - TOP - 1);
+        int row = (y - TOP + scroll) / rowHeight;
+        int index = Math.clamp(row * columns + column, 0, matches.size() - 1);
+        if (drag.extendTo(index)) {
+            updateSelection();
+        }
     }
 
     private void openMenu(Photo photo, int mouseX, int mouseY) {
@@ -392,6 +468,7 @@ public final class GalleryScreen extends PhotoScreen {
 
     @Override
     public void removed() {
+        drag = null;
         if (columnsChanged) {
             GalleryConfig.SPEC.save();
             columnsChanged = false;
