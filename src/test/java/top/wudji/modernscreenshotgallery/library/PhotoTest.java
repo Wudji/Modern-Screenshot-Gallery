@@ -35,9 +35,6 @@ class PhotoTest {
         }
         assertEquals(CaptureInfo.EMPTY, PngMetadata.read(Images.saveCopy(photo, image)));
         Images.saveCopy(photo, image);
-        Path export = Files.createDirectory(folder.resolve("export"));
-        Images.export(photo, export);
-        assertEquals(CaptureInfo.EMPTY, PngMetadata.read(export.resolve(photo.name())));
         assertEquals(info, Photo.load(path).info());
         assertEquals(3, Photo.scan(folder).size());
         assertThrows(IOException.class, () -> photo.rename("../other"));

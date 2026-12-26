@@ -46,7 +46,6 @@ public final class GalleryScreen extends PhotoScreen {
     private GalleryFilter.Range range = GalleryFilter.Range.ALL_TIME;
     private final List<Button> menu = new ArrayList<>();
     private Button deleteButton;
-    private Button exportButton;
     private boolean loading;
     private boolean selecting;
     private int sort;
@@ -118,7 +117,6 @@ public final class GalleryScreen extends PhotoScreen {
         });
         if (selecting) {
             deleteButton = icon(98, y, 24, "delete", label("delete"), this::deleteSelected);
-            exportButton = icon(124, y, 24, "export", label("export"), this::exportSelected);
             updateSelection();
         }
         icon(right - 24, y, 24, "done", CommonComponents.GUI_DONE, this::onClose);
@@ -196,9 +194,7 @@ public final class GalleryScreen extends PhotoScreen {
     private void updateSelection() {
         boolean enabled = !selected.isEmpty();
         deleteButton.active = enabled;
-        exportButton.active = enabled;
         deleteButton.setAlpha(enabled ? 1 : .4f);
-        exportButton.setAlpha(enabled ? 1 : .4f);
     }
 
     private int maxScroll() {
@@ -244,7 +240,7 @@ public final class GalleryScreen extends PhotoScreen {
         graphics.fill(5, TOP - 2, width - 5, bottom + 2, 0xba050507);
         graphics.centeredText(font, String.valueOf(columns), 36, height - 19, -1);
         if (selecting) {
-            graphics.text(font, label("selected", selected.size()), 154, height - 19, -1);
+            graphics.text(font, label("selected", selected.size()), 128, height - 19, -1);
         } else {
             graphics.centeredText(font, label("count", matches.size()), width / 2, height - 19, -1);
         }
@@ -393,17 +389,6 @@ public final class GalleryScreen extends PhotoScreen {
                 });
             }
         }, label("confirmDelete", batch.size()), Component.literal(batch.getFirst().name())));
-    }
-
-    private void exportSelected() {
-        var batch = List.copyOf(selected);
-        background(() -> {
-            var output = Files.createTempDirectory(folder, "export-");
-            for (Photo photo : batch) {
-                Images.export(photo, output);
-            }
-            return output;
-        }, Blaze3D::openPath);
     }
 
     @Override

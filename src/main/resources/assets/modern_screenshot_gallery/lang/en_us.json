@@ -14,7 +14,6 @@
   "modern_screenshot_gallery.refresh": "Reload",
   "modern_screenshot_gallery.folder": "Folder",
   "modern_screenshot_gallery.select": "Select",
-  "modern_screenshot_gallery.export": "Export",
   "modern_screenshot_gallery.delete": "Delete",
   "modern_screenshot_gallery.confirmDelete": "Permanently delete %s screenshot(s)?",
   "modern_screenshot_gallery.cancel": "Cancel",
