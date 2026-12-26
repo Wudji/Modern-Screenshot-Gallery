@@ -3,12 +3,12 @@ package top.wudji.modernscreenshotgallery.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.network.chat.Component;
 import top.wudji.modernscreenshotgallery.client.config.GalleryConfig;
 
 import java.util.function.Consumer;
@@ -28,8 +28,25 @@ public final class GalleryAccess {
             return;
         }
         if ((title ? GalleryConfig.TITLE : GalleryConfig.PAUSE).get()) {
-            add.accept(Button.builder(Component.literal("▣"), button -> open(screen))
-                    .bounds(6, 6, 20, 20).tooltip(Tooltip.create(PhotoScreen.label("name"))).build());
+            Button gallery = new Button(6, 6, 20, 20, PhotoScreen.label("name"), button -> open(screen),
+                    narration -> narration.get()) {
+                @Override
+                protected void extractContents(GuiGraphicsExtractor graphics) {
+                    extractDefaultSprite(graphics);
+                    int x = getX() + 3;
+                    int y = getY() + 4;
+                    graphics.fill(x, y, x + 14, y + 12, 0xff313135);
+                    graphics.fill(x + 1, y + 1, x + 13, y + 11, -1);
+                    graphics.fill(x + 2, y + 2, x + 12, y + 9, 0xff79b6e7);
+                    graphics.fill(x + 9, y + 3, x + 11, y + 5, 0xffffd65e);
+                    for (int i = 0; i < 10; i++) {
+                        int peak = Math.max(5 - Math.abs(i - 3), 3 - Math.abs(i - 8));
+                        graphics.fill(x + 2 + i, y + 9 - peak, x + 3 + i, y + 9, 0xff397348);
+                    }
+                }
+            };
+            gallery.setTooltip(Tooltip.create(PhotoScreen.label("name")));
+            add.accept(gallery);
         }
     }
 
