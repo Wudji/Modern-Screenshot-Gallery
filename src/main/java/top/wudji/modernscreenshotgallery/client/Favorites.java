@@ -38,6 +38,10 @@ final class Favorites {
         return new HashSet<>();
     }
 
+    static Set<String> snapshot() {
+        return Set.copyOf(NAMES);
+    }
+
     static boolean contains(String name) {
         return NAMES.contains(name);
     }

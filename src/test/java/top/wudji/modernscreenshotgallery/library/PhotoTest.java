@@ -46,4 +46,20 @@ class PhotoTest {
         assertThrows(IOException.class, () -> PngMetadata.append(path, info));
         assertEquals("bad file", Files.readString(path));
     }
+
+    @Test
+    void directoryIndexDoesNotReadImageContents() throws IOException {
+        var image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
+        var path = folder.resolve("tagged.png");
+        ImageIO.write(image, "png", path.toFile());
+        var info = new CaptureInfo(null, "forest", null, null);
+        PngMetadata.append(path, info);
+        for (int i = 0; i < 1000; i++) {
+            Files.createFile(folder.resolve(i + ".png"));
+        }
+        var photos = Photo.scan(folder);
+        assertEquals(1001, photos.size());
+        assertEquals(0, photos.stream().filter(photo -> photo.info() != CaptureInfo.EMPTY).count());
+        assertEquals(info, Photo.load(path).info());
+    }
 }

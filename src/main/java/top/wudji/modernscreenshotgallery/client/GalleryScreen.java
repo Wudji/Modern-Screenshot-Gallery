@@ -57,6 +57,9 @@ public final class GalleryScreen extends PhotoScreen {
     private boolean selecting;
     private int sort;
     private int scroll;
+    private int scrollTarget;
+    private long lastScrollFrame;
+    private boolean columnsChanged;
     private int generation;
     private int columns;
     private int cellWidth;
@@ -80,10 +83,11 @@ public final class GalleryScreen extends PhotoScreen {
         int request = ++generation;
         background(() -> Photo.scan(folder), result -> {
             if (request == generation) {
-                loading = false;
                 photos = result;
                 dates.clear();
-                metadata.keySet().retainAll(new HashSet<>(photos));
+                if (!metadata.isEmpty()) {
+                    metadata.keySet().retainAll(new HashSet<>(photos));
+                }
                 filter();
             }
         });
@@ -102,11 +106,13 @@ public final class GalleryScreen extends PhotoScreen {
         field(7, 6, right - 207, "search", query, text -> {
             query = text;
             scroll = 0;
+            scrollTarget = 0;
             filter();
         });
         button(right - 196, 5, 67, label(SORTS[sort]), () -> {
             sort = (sort + 1) % SORTS.length;
             scroll = 0;
+            scrollTarget = 0;
             filter();
             rebuildWidgets();
         });
@@ -133,6 +139,7 @@ public final class GalleryScreen extends PhotoScreen {
         int maxRows = GalleryConfig.LIMIT.get() / columns - 1;
         rowHeight = Math.max((cellWidth - 6) * 9 / 16 + 26, Math.ceilDiv(height - 2 * TOP, maxRows));
         scroll = Math.min(scroll, maxScroll());
+        scrollTarget = scroll;
     }
 
     private void filter() {
@@ -147,13 +154,19 @@ public final class GalleryScreen extends PhotoScreen {
             search.cancel(true);
         }
         int request = ++queryId;
-        List<Photo> candidates = photos.stream().filter(photo -> sort != 3 || Favorites.contains(photo.name()))
-                .sorted(order.thenComparing(Photo::name)).toList();
-        if (term.isEmpty()) {
-            showMatches(candidates);
-        } else {
-            search = SEARCH.submit(() -> search(candidates, term, request));
-        }
+        List<Photo> source = photos;
+        var comparator = order.thenComparing(Photo::name);
+        boolean favoritesOnly = sort == 3;
+        Set<String> favorites = favoritesOnly ? Favorites.snapshot() : Set.of();
+        search = SEARCH.submit(() -> {
+            var candidates = source.stream().filter(photo -> !favoritesOnly || favorites.contains(photo.name()))
+                    .sorted(comparator).toList();
+            if (term.isEmpty()) {
+                publish(candidates, request);
+            } else {
+                search(candidates, term, request);
+            }
+        });
     }
 
     private void search(List<Photo> candidates, String term, int request) {
@@ -200,12 +213,14 @@ public final class GalleryScreen extends PhotoScreen {
     }
 
     private void showMatches(List<Photo> results) {
+        loading = false;
         matches = results;
         if (!selected.isEmpty()) {
             selected.retainAll(new HashSet<>(matches));
             updateSelection();
         }
         scroll = Math.min(scroll, maxScroll());
+        scrollTarget = scroll;
     }
 
     private void updateSelection() {
@@ -219,9 +234,15 @@ public final class GalleryScreen extends PhotoScreen {
 
     private void resizeGrid(int delta) {
         int first = scroll / rowHeight * columns;
-        GalleryConfig.set(GalleryConfig.COLUMNS, Math.clamp(columns + delta, 2, 8));
+        int next = Math.clamp(columns + delta, 2, 8);
+        if (next == columns) {
+            return;
+        }
+        GalleryConfig.COLUMNS.set(next);
+        columnsChanged = true;
         rebuildWidgets();
         scroll = Math.min(maxScroll(), first / columns * rowHeight);
+        scrollTarget = scroll;
     }
 
     @Override
@@ -230,13 +251,22 @@ public final class GalleryScreen extends PhotoScreen {
         if (minecraft.hasControlDown()) {
             resizeGrid(dy > 0 ? -1 : 1);
         } else {
-            scroll = Math.clamp(scroll - (int) (dy * Math.max(18, rowHeight / 3)), 0, maxScroll());
+            if (scroll == scrollTarget) {
+                lastScrollFrame = System.nanoTime();
+            }
+            scrollTarget = Math.clamp(scrollTarget - (int) (dy * Math.max(18, rowHeight / 3)), 0, maxScroll());
         }
         return true;
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics) {
+        if (scroll != scrollTarget) {
+            long now = System.nanoTime();
+            double distance = (scrollTarget - scroll) * (1 - Math.exp((lastScrollFrame - now) / 55_000_000.0));
+            scroll += (int) Math.copySign(Math.ceil(Math.abs(distance)), distance);
+            lastScrollFrame = now;
+        }
         int bottom = height - TOP;
         graphics.fill(5, TOP - 2, width - 5, bottom + 2, 0xba050507);
         graphics.centeredText(font, String.valueOf(columns), 36, height - 19, -1);
@@ -305,6 +335,7 @@ public final class GalleryScreen extends PhotoScreen {
             closeMenu();
             return true;
         }
+        scrollTarget = scroll;
         int x = (int) event.x() - 8;
         int y = (int) event.y() - TOP + scroll;
         if (x < 0 || x >= cellWidth * columns || event.y() < TOP || event.y() >= height - TOP) {
@@ -400,6 +431,10 @@ public final class GalleryScreen extends PhotoScreen {
 
     @Override
     public void removed() {
+        if (columnsChanged) {
+            GalleryConfig.SPEC.save();
+            columnsChanged = false;
+        }
         if (search != null) {
             search.cancel(true);
         }
