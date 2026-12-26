@@ -9,6 +9,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import top.wudji.modernscreenshotgallery.client.config.GalleryConfig;
 
 import java.util.function.Consumer;
@@ -45,6 +46,16 @@ public final class GalleryAccess {
                     }
                 }
             };
+            if (!title) {
+                for (var child : screen.children()) {
+                    if (child instanceof Button button
+                            && button.getMessage().getContents() instanceof TranslatableContents text
+                            && text.getKey().equals("menu.returnToGame")) {
+                        gallery.setPosition(button.getRight() + 8, button.getY());
+                        break;
+                    }
+                }
+            }
             gallery.setTooltip(Tooltip.create(PhotoScreen.label("name")));
             add.accept(gallery);
         }
