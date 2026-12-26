@@ -145,17 +145,16 @@ public final class EditorScreen extends PhotoScreen {
         }
         int left = (width - 194) / 2;
         int y = height - 24;
-        addRenderableWidget(EditorToolButton.create(left, y, "undo", label("undo"), () -> history(false)));
-        addRenderableWidget(EditorToolButton.create(left + 26, y, "redo", label("redo"), () -> history(true)));
-        addRenderableWidget(EditorToolButton.create(left + 52, y, "reset", label("reset"), () -> {
+        icon(left, y, "editor/undo", label("undo"), () -> history(false));
+        icon(left + 26, y, "editor/redo", label("redo"), () -> history(true));
+        icon(left + 52, y, "gallery/refresh", label("reset"), () -> {
             session.reset();
             refresh();
-        }));
-        addRenderableWidget(EditorToolButton.create(left + 78, y, "compare", label("compare"), () -> comparing = true));
-
-        addRenderableWidget(EditorToolButton.create(left + 111, y, "copy", label("copy"), () -> copy(export())));
-        addRenderableWidget(EditorToolButton.create(left + 137, y, "save_as", label("saveAs"), this::save));
-        addRenderableWidget(EditorToolButton.create(left + 170, y, "back", CommonComponents.GUI_BACK, this::onClose));
+        });
+        icon(left + 78, y, "editor/compare", label("compare"), () -> comparing = true);
+        icon(left + 111, y, "editor/copy", label("copy"), () -> copy(export()));
+        icon(left + 137, y, "editor/save_as", label("saveAs"), this::save);
+        icon(left + 170, y, "editor/back", CommonComponents.GUI_BACK, this::onClose);
     }
 
     private int optionHeight() {

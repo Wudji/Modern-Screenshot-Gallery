@@ -141,7 +141,7 @@ public final class PreviewScreen extends PhotoScreen {
             return;
         }
         icon(width - 29, 5, "gallery/done", CommonComponents.GUI_DONE, this::onClose);
-        icon(5, 5, "editor/reset", label("reset"), this::reset);
+        icon(5, 5, "gallery/refresh", label("reset"), this::reset);
         if (photos.size() > 1) {
             button(5, height / 2 - 10, 20, Component.literal("<"), () -> change(-1));
             button(width - 25, height / 2 - 10, 20, Component.literal(">"), () -> change(1));
@@ -159,10 +159,6 @@ public final class PreviewScreen extends PhotoScreen {
                 });
         icon(left + 110, y, "preview/rename", label("rename"), this::startRename);
         icon(left + 142, y, "gallery/delete", label("delete"), this::delete);
-    }
-
-    private void icon(int x, int y, String sprite, Component name, Runnable action) {
-        addRenderableWidget(new IconButton(x, y, 24, 20, sprite, name, true, true, action));
     }
 
     public void editPhoto() {

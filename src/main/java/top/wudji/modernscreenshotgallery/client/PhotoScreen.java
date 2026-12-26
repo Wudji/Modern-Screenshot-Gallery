@@ -61,6 +61,10 @@ public abstract class PhotoScreen extends Screen {
         return addRenderableWidget(Button.builder(text, button -> action.run()).bounds(x, y, width, 20).build());
     }
 
+    protected void icon(int x, int y, String sprite, Component name, Runnable action) {
+        addRenderableWidget(new IconButton(x, y, 24, 20, sprite, name, true, true, action));
+    }
+
     protected EditBox field(int x, int y, int width, String hint, String value, Consumer<String> changed) {
         EditBox box = addRenderableWidget(new EditBox(font, x, y, width, 18, label(hint)));
         box.setHint(label(hint));
