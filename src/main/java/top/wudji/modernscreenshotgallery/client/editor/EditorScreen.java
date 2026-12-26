@@ -127,19 +127,19 @@ public final class EditorScreen extends PhotoScreen {
             case 1 -> watermark();
             case 2 -> annotations();
         }
-        int w = Math.min(76, (width - 6) / 7);
-        int left = (width - w * 7) / 2;
+        int left = (width - 194) / 2;
         int y = height - 24;
-        button(left, y, w - 1, label("undo"), () -> history(false));
-        button(left + w, y, w - 1, label("redo"), () -> history(true));
-        button(left + w * 2, y, w - 1, label("reset"), () -> {
+        addRenderableWidget(new EditorToolButton(left, y, "undo", label("undo"), () -> history(false)));
+        addRenderableWidget(new EditorToolButton(left + 26, y, "redo", label("redo"), () -> history(true)));
+        addRenderableWidget(new EditorToolButton(left + 52, y, "reset", label("reset"), () -> {
             session.reset();
             refresh();
-        });
-        button(left + w * 3, y, w - 1, label("compare"), () -> comparing = true);
-        button(left + w * 4, y, w - 1, label("copy"), () -> copy(export()));
-        button(left + w * 5, y, w - 1, label("saveAs"), this::save);
-        button(left + w * 6, y, w - 1, CommonComponents.GUI_BACK, this::onClose);
+        }));
+        addRenderableWidget(new EditorToolButton(left + 78, y, "compare", label("compare"), () -> comparing = true));
+
+        addRenderableWidget(new EditorToolButton(left + 111, y, "copy", label("copy"), () -> copy(export())));
+        addRenderableWidget(new EditorToolButton(left + 137, y, "save_as", label("saveAs"), this::save));
+        addRenderableWidget(new EditorToolButton(left + 170, y, "back", CommonComponents.GUI_BACK, this::onClose));
     }
 
     private void adjustments() {
@@ -555,6 +555,15 @@ public final class EditorScreen extends PhotoScreen {
             return true;
         }
         return super.mouseClicked(event, twice);
+    }
+
+    @Override
+    public boolean keyReleased(KeyEvent event) {
+        if (comparing && event.isSelection()) {
+            comparing = false;
+            return true;
+        }
+        return super.keyReleased(event);
     }
 
     private Point point(MouseButtonEvent event) {
