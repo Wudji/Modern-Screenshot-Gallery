@@ -4,15 +4,18 @@ import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import top.wudji.modernscreenshotgallery.library.Maths;
 import top.wudji.modernscreenshotgallery.library.Photo;
 
+import java.util.ArrayList;
 import java.util.List;
 
 final class DeleteScreenshotsScreen extends PhotoScreen {
     private static final int TOP = 42;
     private static final int BOTTOM = 42;
     private final List<Photo> batch;
+    private final List<FormattedCharSequence> lines = new ArrayList<>();
     private final BooleanConsumer callback;
     private int scroll;
 
@@ -24,6 +27,10 @@ final class DeleteScreenshotsScreen extends PhotoScreen {
 
     @Override
     protected void init() {
+        lines.clear();
+        for (Photo photo : batch) {
+            lines.addAll(font.split(Component.literal(photo.name()), width - 48));
+        }
         int y = height - 28;
         button(width / 2 - 155, y, 150, CommonComponents.GUI_YES, () -> callback.accept(true));
         button(width / 2 + 5, y, 150, CommonComponents.GUI_NO, () -> callback.accept(false));
@@ -31,7 +38,8 @@ final class DeleteScreenshotsScreen extends PhotoScreen {
     }
 
     private int maxScroll() {
-        return Math.max(0, batch.size() * (font.lineHeight + 3) - Math.max(font.lineHeight, height - TOP - BOTTOM));
+        int content = lines.size() * (font.lineHeight + 3) - 3;
+        return Math.max(0, content - Math.max(font.lineHeight, height - TOP - BOTTOM));
     }
 
     //? if >=1.21 {
@@ -58,12 +66,9 @@ final class DeleteScreenshotsScreen extends PhotoScreen {
         int bottom = height - BOTTOM;
         gui.enableScissor(16, TOP, width - 16, bottom);
         int step = font.lineHeight + 3;
-        int y = TOP - scroll;
-        for (Photo photo : batch) {
-            if (y + step >= TOP && y <= bottom) {
-                gui.centeredText(font, Component.literal(font.plainSubstrByWidth(photo.name(), width - 48)),
-                        width / 2, y, 0xffe0e0e0);
-            }
+        int y = TOP - scroll % step;
+        for (int i = scroll / step; i < lines.size() && y < bottom; i++) {
+            gui.centeredText(font, lines.get(i), width / 2, y, 0xffe0e0e0);
             y += step;
         }
         gui.disableScissor();
