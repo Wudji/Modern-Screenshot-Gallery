@@ -1,11 +1,11 @@
 package top.wudji.modernscreenshotgallery.client;
 
 import net.minecraft.client.Minecraft;
+import top.wudji.modernscreenshotgallery.client.PhotoTexture.Pixels;
 import top.wudji.modernscreenshotgallery.client.config.GalleryConfig;
 import top.wudji.modernscreenshotgallery.library.Images;
 import top.wudji.modernscreenshotgallery.library.Photo;
 
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -16,13 +16,13 @@ import static top.wudji.modernscreenshotgallery.ModernScreenshotGallery.LOGGER;
 
 final class Thumbnails implements AutoCloseable {
     private final LinkedHashMap<Photo, PhotoTexture> textures = new LinkedHashMap<>(80, 0.75f, true);
-    private final Map<Photo, BufferedImage> ready = new LinkedHashMap<>();
+    private final Map<Photo, Pixels> ready = new LinkedHashMap<>();
     private final Set<Photo> pending = new HashSet<>();
     private final Set<Photo> failed = new HashSet<>();
-    private boolean closed;
+    private volatile boolean closed;
 
-    void beginFrame(int visible) {
-        int limit = Math.max(visible, GalleryConfig.LIMIT.get());
+    void beginFrame() {
+        int limit = GalleryConfig.LIMIT.get();
         while (textures.size() > limit - Math.min(ready.size(), 3)) {
             textures.pollFirstEntry().getValue().close();
         }
@@ -37,7 +37,7 @@ final class Thumbnails implements AutoCloseable {
     PhotoTexture get(Photo photo) {
         PhotoTexture result = textures.get(photo);
         if (result == null && !failed.contains(photo) && !ready.containsKey(photo)
-                && pending.size() + ready.size() < 8 && pending.add(photo)) {
+                && pending.size() + ready.size() < 4 && pending.add(photo)) {
             PhotoScreen.WORKERS.execute(() -> load(photo));
         }
         return result;
@@ -49,7 +49,10 @@ final class Thumbnails implements AutoCloseable {
 
     private void load(Photo photo) {
         try {
-            BufferedImage image = Images.read(photo.path(), 360);
+            if (closed) {
+                return;
+            }
+            Pixels image = Pixels.prepare(Images.read(photo.path(), 360));
             Minecraft.getInstance().execute(() -> {
                 pending.remove(photo);
                 if (!closed) {

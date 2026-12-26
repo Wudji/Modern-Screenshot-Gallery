@@ -18,6 +18,14 @@ public final class PreviewScreen extends PhotoScreen {
     private final List<Photo> photos;
     private int index;
     private PhotoTexture texture;
+    private PhotoTexture previous;
+    private int direction;
+    private long started;
+    private long lastFrame;
+    private double scale = 1;
+    private double offsetX;
+    private double offsetY;
+    private boolean failed;
     private Photo loaded;
     private volatile int requested;
     private String dimensions = "";
@@ -45,6 +53,7 @@ public final class PreviewScreen extends PhotoScreen {
         Photo current = photo();
         int request = ++generation;
         requested = request;
+        failed = false;
         background(() -> {
             if (requested != request) {
                 return null;
@@ -55,9 +64,17 @@ public final class PreviewScreen extends PhotoScreen {
                 loaded = result;
             }
         });
-        background(() -> requested == request ? Images.read(current.path(), 8192) : null, image -> {
+        background(() -> {
+            if (requested != request) {
+                return null;
+            }
+            var image = Images.read(current.path(), 8192);
+            return requested == request ? PhotoTexture.Pixels.prepare(image) : null;
+        }, image -> {
             if (request == generation && image != null) {
-                dimensions = image.getWidth() + " × " + image.getHeight();
+                dimensions = image.width() + " × " + image.height();
+                started = System.nanoTime();
+                lastFrame = started;
                 texture = new PhotoTexture(image);
             }
         });
@@ -130,8 +147,16 @@ public final class PreviewScreen extends PhotoScreen {
     }
 
     private void change(int delta) {
-        removed();
+        if (texture != null) {
+            releasePrevious();
+            previous = texture;
+            texture = null;
+        }
+        direction = delta;
         loaded = null;
+        scale = 1;
+        offsetX = 0;
+        offsetY = 0;
         index = Math.floorMod(index + delta, photos.size());
         reset();
         dimensions = "";
@@ -153,12 +178,7 @@ public final class PreviewScreen extends PhotoScreen {
             graphics.centeredText(font, font.plainSubstrByWidth(caption, width - 138), width / 2, 11, -1);
         }
         graphics.enableScissor(0, 29, width, height - 49);
-        if (texture != null) {
-            texture.draw(graphics, width / 2 + (int) panX, height / 2 - 10 + (int) panY,
-                    (int) (width * zoom), (int) ((height - 78) * zoom));
-        } else {
-            graphics.centeredText(font, label("loading"), width / 2, height / 2, -1);
-        }
+        drawImages(graphics);
         if (info) {
             String details = "%s · %.2f MiB · %s%n%s".formatted(dimensions, photo().bytes() / 1048576.0,
                     photo().taken().withNano(0), photo().info().describe());
@@ -169,6 +189,60 @@ public final class PreviewScreen extends PhotoScreen {
         }
         graphics.disableScissor();
         super.extractRenderState(graphics);
+    }
+
+    private void drawImages(GuiGraphicsExtractor graphics) {
+        int centerX = width / 2;
+        int centerY = height / 2 - 10;
+        int available = height - 78;
+        if (texture == null) {
+            if (previous != null && !failed) {
+                previous.draw(graphics, centerX, centerY, width, available);
+            }
+            graphics.centeredText(font, label(failed ? "missing" : "loading"), centerX, centerY, -1);
+            return;
+        }
+        long now = System.nanoTime();
+        if (scale != zoom || offsetX != panX || offsetY != panY) {
+            double factor = 1 - Math.exp((lastFrame - now) / 47_000_000.0);
+            scale = ease(scale, zoom, factor);
+            offsetX = ease(offsetX, panX, factor);
+            offsetY = ease(offsetY, panY, factor);
+        }
+        lastFrame = now;
+        double slide = 0;
+        if (started != 0) {
+            double remaining = Math.max(0, 1 - (now - started) / 190_000_000.0);
+            slide = remaining * remaining * remaining;
+            if (slide == 0) {
+                releasePrevious();
+                started = 0;
+            }
+        }
+        if (previous != null) {
+            previous.draw(graphics, centerX + (int) (direction * (slide - 1) * width), centerY, width, available);
+        }
+        double size = direction == 0 ? scale * (1 - .05 * slide) : scale;
+        texture.draw(graphics, centerX + (int) (offsetX + direction * slide * width), centerY + (int) offsetY,
+                (int) (width * size), (int) (available * size));
+    }
+
+    private static double ease(double value, double target, double factor) {
+        return Math.abs(target - value) < .001 ? target : value + (target - value) * factor;
+    }
+
+    private void releasePrevious() {
+        if (previous != null) {
+            previous.close();
+            previous = null;
+        }
+    }
+
+    @Override
+    protected void failure(Exception error) {
+        failed = true;
+        releasePrevious();
+        super.failure(error);
     }
 
     @Override
@@ -213,6 +287,8 @@ public final class PreviewScreen extends PhotoScreen {
     @Override
     public void removed() {
         requested = -1;
+        direction = 0;
+        releasePrevious();
         if (texture != null) {
             texture.close();
             texture = null;

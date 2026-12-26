@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.texture.TextureResources;
+import net.minecraft.util.ARGB;
 
 import java.awt.image.BufferedImage;
 
@@ -13,17 +14,23 @@ public final class PhotoTexture implements AutoCloseable {
     private final int width;
     private final int height;
 
-    public PhotoTexture(BufferedImage image) {
-        width = image.getWidth();
-        height = image.getHeight();
-        try (var pixels = new NativeImage(width, height, false)) {
-            int[] row = new int[width];
-            for (int y = 0; y < height; y++) {
-                image.getRGB(0, y, width, 1, row, 0, width);
-                for (int x = 0; x < width; x++) {
-                    pixels.setPixel(x, y, row[x]);
-                }
+    public record Pixels(int width, int height, int[] abgr) {
+        public static Pixels prepare(BufferedImage image) {
+            int width = image.getWidth();
+            int height = image.getHeight();
+            int[] pixels = image.getRGB(0, 0, width, height, null, 0, width);
+            for (int i = 0; i < pixels.length; i++) {
+                pixels[i] = ARGB.toABGR(pixels[i]);
             }
+            return new Pixels(width, height, pixels);
+        }
+    }
+
+    public PhotoTexture(Pixels image) {
+        width = image.width;
+        height = image.height;
+        try (var pixels = new NativeImage(width, height, false)) {
+            pixels.getPixelBytes().asIntBuffer().put(image.abgr);
             texture = TextureResources.from2dImage(() -> "Gallery", pixels,
                     RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR));
         }

@@ -36,6 +36,9 @@ public final class EditorScreen extends PhotoScreen {
     private final EditSession session = new EditSession();
     private final Badges badges = new Badges(minecraft);
     private final List<Point> points = new ArrayList<>();
+    private record Source(BufferedImage image, PhotoTexture.Pixels pixels) {
+    }
+
     private BufferedImage proxy;
     private PhotoTexture original;
     private PhotoTexture preview;
@@ -72,10 +75,13 @@ public final class EditorScreen extends PhotoScreen {
                 dirty = true;
             }
         });
-        background(() -> Images.read(path, 1280), image -> {
+        background(() -> {
+            var image = Images.read(path, 1280);
+            return new Source(image, PhotoTexture.Pixels.prepare(image));
+        }, source -> {
             if (generation == request) {
-                proxy = image;
-                original = new PhotoTexture(image);
+                proxy = source.image();
+                original = new PhotoTexture(source.pixels());
                 dirty = true;
             }
         });
@@ -306,7 +312,7 @@ public final class EditorScreen extends PhotoScreen {
         CanvasEdit stroke = points.isEmpty() || cropping ? null : stroke();
         background(() -> {
             BufferedImage image = state.render(source, photo, badges::get, showMark);
-            return stroke == null ? image : stroke.apply(image);
+            return PhotoTexture.Pixels.prepare(stroke == null ? image : stroke.apply(image));
         }, image -> {
             if (request == generation) {
                 rendering = false;

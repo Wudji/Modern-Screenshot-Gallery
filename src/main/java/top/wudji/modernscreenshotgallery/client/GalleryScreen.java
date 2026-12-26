@@ -117,7 +117,8 @@ public final class GalleryScreen extends PhotoScreen {
         button(width - 76, height - 25, 70, CommonComponents.GUI_DONE, this::onClose);
         columns = GalleryConfig.COLUMNS.get();
         cellWidth = (width - 16) / columns;
-        rowHeight = (cellWidth - 6) * 9 / 16 + 26;
+        int maxRows = GalleryConfig.LIMIT.get() / columns - 1;
+        rowHeight = Math.max((cellWidth - 6) * 9 / 16 + 26, Math.ceilDiv(height - 2 * TOP, maxRows));
         scroll = Math.min(scroll, maxScroll());
     }
 
@@ -228,7 +229,7 @@ public final class GalleryScreen extends PhotoScreen {
             graphics.centeredText(font, label(loading ? "loading" : "empty"), width / 2, height / 2, -1);
         }
         int rows = Math.ceilDiv(bottom - TOP + scroll % rowHeight, rowHeight);
-        thumbnails.beginFrame(rows * columns);
+        thumbnails.beginFrame();
         graphics.enableScissor(5, TOP, width - 5, bottom);
         int start = scroll / rowHeight * columns;
         for (int i = start; i < Math.min(matches.size(), start + rows * columns); i++) {
