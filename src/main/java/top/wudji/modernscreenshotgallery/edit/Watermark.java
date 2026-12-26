@@ -1,16 +1,11 @@
 package top.wudji.modernscreenshotgallery.edit;
 
 import top.wudji.modernscreenshotgallery.library.CaptureInfo;
-import top.wudji.modernscreenshotgallery.library.Images;
 import top.wudji.modernscreenshotgallery.library.Photo;
 
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
-import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
-import java.awt.image.ConvolveOp;
-import java.awt.image.Kernel;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -75,15 +70,15 @@ public record Watermark(Template template, Palette.Mode mode, Badge badge, Strin
         int h = height + top + footer;
         var output = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         var g = output.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-        Palette palette = Palette.extract(image, template == Template.FILM ? Palette.Mode.BLACK : mode);
-        g.setColor(palette.background());
-        g.fillRect(0, 0, w, h);
+        Palette palette;
         if (template == Template.GLASS) {
-            glass(g, image, w, h, padding, palette);
+            palette = GlassFrame.draw(output, image, padding, mode);
+        } else {
+            palette = Palette.extract(image, template == Template.FILM ? Palette.Mode.BLACK : mode);
+            g.setColor(palette.background());
+            g.fillRect(0, 0, w, h);
+            g.drawImage(image, padding, top, null);
         }
-        g.drawImage(image, padding, top, null);
-        g.setClip(null);
         if (template == Template.FILM) {
             g.setColor(new Color(0xccc5ae));
             int step = Math.max(2, unit * 3 / 2);
@@ -243,44 +238,5 @@ public record Watermark(Template template, Palette.Mode mode, Badge badge, Strin
             line(Slot.SIGNATURE, signature, small, left, right, y + height / 2, -1, palette.text());
             line(Slot.CAPTION, sub, small, left, right, y + height - small - unit / 5, -1, palette.text());
         }
-    }
-
-    private static void glass(Graphics2D g, BufferedImage image, int w, int h, int padding, Palette palette) {
-        BufferedImage small = Images.scale(image, 96);
-        float[] kernel = {1, 4, 6, 4, 1};
-        for (int i = 0; i < kernel.length; i++) {
-            kernel[i] /= 16;
-        }
-        if (small.getWidth() >= 5 && small.getHeight() >= 5) {
-            small = new ConvolveOp(new Kernel(5, 1, kernel), ConvolveOp.EDGE_NO_OP, null).filter(small, null);
-            small = new ConvolveOp(new Kernel(1, 5, kernel), ConvolveOp.EDGE_NO_OP, null).filter(small, null);
-        }
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-        g.drawImage(small, 0, 0, w, h, null);
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-        int alpha = 184;
-        Color tint = palette.background();
-        // Keep the same veil across the whole frame, even with a bright sky behind white text.
-        boolean lightText = palette.text().equals(Color.WHITE);
-        while (alpha < 255) {
-            int base = lightText ? 255 - alpha : 0;
-            Color worstCase = new Color(base + tint.getRed() * alpha / 255, base + tint.getGreen() * alpha / 255,
-                    base + tint.getBlue() * alpha / 255);
-            double light = Palette.luminance(worstCase) + .05;
-            if ((lightText ? 1.05 / light : light / .05) >= 4.5) {
-                break;
-            }
-            alpha = Math.min(255, alpha + 4);
-        }
-        g.setColor(new Color(tint.getRGB() & 0xffffff | alpha << 24, true));
-        g.fillRect(0, 0, w, h);
-        for (int i = 1; i <= 12; i++) {
-            int margin = i * padding / 58;
-            g.setColor(new Color(0, 0, 0, 7));
-            g.fillRoundRect(padding - margin, padding, image.getWidth() + 2 * margin,
-                    image.getHeight() + 2 * margin, padding / 2, padding / 2);
-        }
-        g.setClip(new RoundRectangle2D.Float(padding, padding, image.getWidth(), image.getHeight(),
-                padding / 2f, padding / 2f));
     }
 }

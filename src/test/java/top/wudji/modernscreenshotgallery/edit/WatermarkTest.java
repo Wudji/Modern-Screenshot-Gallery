@@ -8,7 +8,9 @@ import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WatermarkTest {
@@ -42,6 +44,32 @@ class WatermarkTest {
         var signature = result.areas().get(1);
         assertTrue(signature.height() >= 16);
         assertTrue(result.areas().getFirst().y() + result.areas().getFirst().height() <= signature.y());
+    }
+
+    @Test
+    void glassKeepsHudInThePhotoAndOutOfTheBackdrop() {
+        var source = new BufferedImage(320, 180, BufferedImage.TYPE_INT_RGB);
+        var g = source.createGraphics();
+        g.setColor(new Color(0x729DEA));
+        g.fillRect(0, 0, 320, 72);
+        g.setColor(new Color(0x385E32));
+        g.fillRect(0, 72, 320, 108);
+
+        var plain = new BufferedImage(352, 220, BufferedImage.TYPE_INT_ARGB);
+        GlassFrame.draw(plain, source, 16, Palette.Mode.AMBIENT_LIGHT);
+        assertNotEquals(plain.getRGB(176, 1), plain.getRGB(176, 218));
+
+        g.setColor(Color.WHITE);
+        g.fillRect(80, 160, 160, 20);
+        g.setColor(Color.PINK);
+        g.fillRect(250, 135, 48, 45);
+        g.dispose();
+        var withHud = new BufferedImage(352, 220, BufferedImage.TYPE_INT_ARGB);
+        GlassFrame.draw(withHud, source, 16, Palette.Mode.AMBIENT_LIGHT);
+        assertArrayEquals(plain.getRGB(0, 196, 352, 24, null, 0, 352),
+                withHud.getRGB(0, 196, 352, 24, null, 0, 352));
+        assertArrayEquals(source.getRGB(0, 12, 320, 156, null, 0, 320),
+                withHud.getRGB(16, 28, 320, 156, null, 0, 320));
     }
 
     @Test
