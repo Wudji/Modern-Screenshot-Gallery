@@ -22,7 +22,7 @@ public record Watermark(Template template, Palette.Mode mode, Badge badge, Strin
     }
 
     public enum Badge {
-        PLAYER_HEAD, GRASS, REDSTONE, EMERALD, CAMERA, NONE
+        PLAYER_HEAD, GRASS, REDSTONE, EMERALD, APPLE, NONE
     }
 
     public enum Slot {

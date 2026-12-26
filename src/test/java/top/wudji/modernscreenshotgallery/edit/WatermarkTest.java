@@ -60,7 +60,7 @@ class WatermarkTest {
                 assertTrue(Math.max(a, b) / Math.min(a, b) >= 4.5);
             }
             for (var template : Watermark.Template.values()) {
-                var mark = new Watermark(template, Palette.Mode.AMBIENT_LIGHT, Watermark.Badge.CAMERA,
+                var mark = new Watermark(template, Palette.Mode.AMBIENT_LIGHT, Watermark.Badge.APPLE,
                         "山间日落", "Long signature for a panoramic landscape", Watermark.time(photo), 3, false, false, false, false);
                 var font = new PixelFont(new BufferedImage(128, 128, BufferedImage.TYPE_INT_RGB));
                 var result = mark.apply(source, photo, new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), font).image();

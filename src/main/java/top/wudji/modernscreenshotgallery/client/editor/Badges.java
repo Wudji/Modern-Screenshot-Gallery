@@ -7,7 +7,6 @@ import top.wudji.modernscreenshotgallery.edit.Watermark.Badge;
 
 import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
-import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -37,30 +36,29 @@ public final class Badges {
         if (badge == Badge.NONE) {
             return null;
         }
-        if (badge == Badge.PLAYER_HEAD && !skin.isDone()) {
-            return face(fallback);
+        if (badge == Badge.PLAYER_HEAD) {
+            if (!skin.isDone()) {
+                return face(fallback);
+            }
+            return icons.computeIfAbsent(badge, key -> face(skin.exceptionally(error -> fallback).join()));
         }
         return icons.computeIfAbsent(badge, this::load);
     }
 
     private BufferedImage load(Badge badge) {
-        if (badge == Badge.PLAYER_HEAD) {
-            return face(skin.exceptionally(error -> fallback).join());
-        }
         String path = switch (badge) {
             case GRASS -> "block/grass_block_side";
             case REDSTONE -> "block/redstone_block";
             case EMERALD -> "item/emerald";
-            default -> "";
+            case APPLE -> "item/apple";
+            case PLAYER_HEAD, NONE -> throw new IllegalArgumentException("Not an item badge: " + badge);
         };
-        if (!path.isEmpty()) {
-            try {
-                return resource(Identifier.withDefaultNamespace("textures/" + path + ".png"));
-            } catch (IOException error) {
-                LOGGER.warn("Missing watermark icon {}", path, error);
-            }
+        try {
+            return resource(Identifier.withDefaultNamespace("textures/" + path + ".png"));
+        } catch (IOException error) {
+            LOGGER.warn("Missing watermark icon {}", path, error);
+            return null;
         }
-        return camera();
     }
 
     private static BufferedImage face(Identifier id) {
@@ -73,7 +71,7 @@ public final class Badges {
                 image = resource(id);
             }
             if (image == null || image.getWidth() < 64 || image.getHeight() < 16) {
-                return camera();
+                return null;
             }
             var icon = new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB);
             var g = icon.createGraphics();
@@ -83,7 +81,7 @@ public final class Badges {
             return icon;
         } catch (IOException error) {
             LOGGER.warn("Cannot read player skin {}", id, error);
-            return camera();
+            return null;
         }
     }
 
@@ -91,20 +89,6 @@ public final class Badges {
         try (var stream = Minecraft.getInstance().getResourceManager().open(id)) {
             return ImageIO.read(new MemoryCacheImageInputStream(stream));
         }
-    }
-
-    private static BufferedImage camera() {
-        var icon = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-        var g = icon.createGraphics();
-        g.setColor(Color.DARK_GRAY);
-        g.fillRect(0, 4, 16, 10);
-        g.fillRect(4, 2, 7, 2);
-        g.setColor(Color.WHITE);
-        g.fillOval(4, 5, 8, 8);
-        g.setColor(new Color(0x336480));
-        g.fillOval(5, 6, 6, 6);
-        g.dispose();
-        return icon;
     }
 
     CompletableFuture<Identifier> skin() {
