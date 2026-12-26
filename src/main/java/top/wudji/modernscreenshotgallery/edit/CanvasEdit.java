@@ -66,11 +66,23 @@ public record CanvasEdit(Tool tool, List<Point> points, int color, int size, Str
             case BOX -> graphics.drawRect(left, top, w, h);
             case OVAL -> graphics.drawOval(left, top, w, h);
             case ARROW -> {
-                graphics.drawLine(x, y, endX, endY);
+                double distance = Math.hypot(endX - x, endY - y);
+                double head = Math.min(stroke * 5, distance * .8);
+                double radius = Math.min(stroke / 2.0, head / 4);
                 graphics.translate(endX, endY);
                 graphics.rotate(Math.atan2(endY - y, endX - x));
-                int length = Math.min(stroke * 5, (int) Math.hypot(w, h));
-                graphics.fillPolygon(new int[]{0, -length, -length}, new int[]{0, length / 2, -length / 2}, 3);
+                // A single silhouette keeps the round cap at the tail only.
+                var arrow = new Path2D.Double();
+                arrow.moveTo(0, 0);
+                arrow.lineTo(-head, head / 2);
+                arrow.lineTo(-head, radius);
+                arrow.lineTo(-distance, radius);
+                double tail = -distance - 4 * radius / 3;
+                arrow.curveTo(tail, radius, tail, -radius, -distance, -radius);
+                arrow.lineTo(-head, -radius);
+                arrow.lineTo(-head, -head / 2);
+                arrow.closePath();
+                graphics.fill(arrow);
             }
             case TEXT -> {
                 graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, Math.max(8, stroke * 5)));

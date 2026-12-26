@@ -10,6 +10,22 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 class CanvasTest {
     @Test
+    void arrowEndsAtThePointWithNoRoundCapPastTheTip() {
+        var image = new BufferedImage(500, 500, BufferedImage.TYPE_INT_ARGB);
+        var points = List.of(new CanvasEdit.Point(.2, .5), new CanvasEdit.Point(.8, .5));
+        new CanvasEdit(CanvasEdit.Tool.ARROW, points, 0xff4848, 10, "").apply(image);
+        assertEquals(0xffff4848, image.getRGB(340, 250));
+        assertEquals(0xffff4848, image.getRGB(352, 269));
+        assertEquals(0, image.getRGB(398, 253));
+        assertEquals(0, image.getRGB(402, 250));
+
+        var diagonal = List.of(new CanvasEdit.Point(.2, .2), new CanvasEdit.Point(.8, .8));
+        new CanvasEdit(CanvasEdit.Tool.ARROW, diagonal, 0xff4848, 10, "").apply(image);
+        assertEquals(0xffff4848, image.getRGB(398, 398));
+        assertEquals(0, image.getRGB(401, 401));
+    }
+
+    @Test
     void editsAreIndependentAndScaleToImageSize() {
         var source = new BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB);
         source.setRGB(0, 0, 0xffffaa33);
