@@ -1,0 +1,42 @@
+pluginManagement {
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+        maven("https://maven.fabricmc.net/") { name = "Fabric" }
+        maven("https://maven.neoforged.net/releases/") { name = "NeoForged" }
+        maven("https://maven.kikugie.dev/releases") { name = "Stonecutter Releases" }
+        maven("https://maven.kikugie.dev/snapshots") { name = "Stonecutter Snapshots" }
+    }
+    plugins {
+        id("net.fabricmc.fabric-loom") version "1.20.2"
+        id("net.fabricmc.fabric-loom-remap") version "1.20.2"
+        id("net.neoforged.moddev") version "2.0.151"
+    }
+}
+
+plugins {
+    id("dev.kikugie.stonecutter") version "0.10.1"
+}
+
+stonecutter {
+    create(rootProject) {
+        fun isUnobfuscated(mcVersion: String): Boolean =
+            mcVersion.substringBefore('.').toIntOrNull()?.let { it >= 26 } == true
+
+        fun match(mcVersion: String, vararg loaders: String) {
+            for (loader in loaders) {
+                val script = when {
+                    loader == "fabric" && !isUnobfuscated(mcVersion) -> "build.fabric-remap.gradle.kts"
+                    else -> "build.$loader.gradle.kts"
+                }
+                version("$mcVersion-$loader", mcVersion).buildscript(script)
+            }
+        }
+
+        // Start with 26.4.1; future versions (e.g., 1.21.1, 1.21.4, ...) can be added here as one line each.
+        match("26.4.1", "fabric", "neoforge")
+        vcsVersion = "26.4.1-fabric"
+    }
+}
+
+rootProject.name = "modern-screenshot-gallery"
