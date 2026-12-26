@@ -27,5 +27,19 @@
   "modern_screenshot_gallery.copy": "复制",
   "modern_screenshot_gallery.copied": "已复制到剪贴板",
   "modern_screenshot_gallery.preview": "预览",
-  "modern_screenshot_gallery.missing": "截图已不可用"
+  "modern_screenshot_gallery.missing": "截图已不可用",
+  "modern_screenshot_gallery.settings": "设置",
+  "modern_screenshot_gallery.general": "相册",
+  "modern_screenshot_gallery.metadata": "隐私",
+  "modern_screenshot_gallery.titleButton": "标题界面按钮",
+  "modern_screenshot_gallery.pauseButton": "暂停菜单按钮",
+  "modern_screenshot_gallery.quick": "F2 聊天快捷操作",
+  "modern_screenshot_gallery.columns": "每行列数 · %s",
+  "modern_screenshot_gallery.limit": "缩略图显存数量 · %s",
+  "modern_screenshot_gallery.embed": "写入原始 PNG",
+  "modern_screenshot_gallery.graphics": "版本、光影、视野和视距",
+  "modern_screenshot_gallery.biome": "维度和群系",
+  "modern_screenshot_gallery.world": "世界或服务器名",
+  "modern_screenshot_gallery.coords": "坐标 · 可能暴露基地位置",
+  "modern_screenshot_gallery.metadataWarning": "拿到原始 PNG 的人能读取嵌入的信息，包括已开启的世界名和坐标，可能暴露基地位置。要对之后的截图启用吗？"
 }

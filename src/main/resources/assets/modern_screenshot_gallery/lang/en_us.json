@@ -27,5 +27,19 @@
   "modern_screenshot_gallery.copy": "Copy",
   "modern_screenshot_gallery.copied": "Copied to clipboard",
   "modern_screenshot_gallery.preview": "Preview",
-  "modern_screenshot_gallery.missing": "Screenshot no longer available"
+  "modern_screenshot_gallery.missing": "Screenshot no longer available",
+  "modern_screenshot_gallery.settings": "Options",
+  "modern_screenshot_gallery.general": "Gallery",
+  "modern_screenshot_gallery.metadata": "Privacy",
+  "modern_screenshot_gallery.titleButton": "Title screen button",
+  "modern_screenshot_gallery.pauseButton": "Pause menu button",
+  "modern_screenshot_gallery.quick": "F2 chat shortcuts",
+  "modern_screenshot_gallery.columns": "Columns · %s",
+  "modern_screenshot_gallery.limit": "Thumbnail texture budget · %s",
+  "modern_screenshot_gallery.embed": "Write metadata into original PNG",
+  "modern_screenshot_gallery.graphics": "Version, shader, FOV and distance",
+  "modern_screenshot_gallery.biome": "Dimension and biome",
+  "modern_screenshot_gallery.world": "World or server name",
+  "modern_screenshot_gallery.coords": "Coordinates · may reveal your base",
+  "modern_screenshot_gallery.metadataWarning": "Anyone receiving the original PNG can read embedded information, including any enabled world names or coordinates. This may reveal your base. Enable for future screenshots?"
 }

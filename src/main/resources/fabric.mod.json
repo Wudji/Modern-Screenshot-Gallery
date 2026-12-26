@@ -10,6 +10,7 @@
   "license": "${mod_license}",
   "environment": "client",
   "entrypoints": {
+    "modmenu": ["top.wudji.modernscreenshotgallery.platform.GalleryModMenu"],
     "client": [
       "top.wudji.modernscreenshotgallery.platform.MsgEntrypoint"
     ]

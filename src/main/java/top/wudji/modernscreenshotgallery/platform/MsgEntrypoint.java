@@ -26,6 +26,8 @@ public class MsgEntrypoint implements ClientModInitializer {
 //?} else if neoforge {
 /*import fuzs.forgeconfigapiport.neoforge.api.v6.ForgeConfigRegistry;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import top.wudji.modernscreenshotgallery.client.config.ConfigScreen;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
@@ -39,6 +41,7 @@ import net.neoforged.neoforge.common.NeoForge;
 @Mod(value = ModernScreenshotGallery.MOD_ID, dist = Dist.CLIENT)
 public class MsgEntrypoint {
     public MsgEntrypoint(IEventBus bus, ModContainer container) {
+        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new ConfigScreen(parent));
         ForgeConfigRegistry.INSTANCE.register(container, ModConfig.Type.CLIENT, GalleryConfig.SPEC);
         bus.addListener((RegisterKeyMappingsEvent event) -> event.register(GalleryAccess.OPEN));
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> GalleryAccess.tick(Minecraft.getInstance()));

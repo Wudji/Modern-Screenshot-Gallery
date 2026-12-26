@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import top.wudji.modernscreenshotgallery.client.config.ConfigScreen;
 import top.wudji.modernscreenshotgallery.client.config.GalleryConfig;
 import top.wudji.modernscreenshotgallery.library.Photo;
 
@@ -83,6 +84,7 @@ public final class GalleryScreen extends PhotoScreen {
         });
         button(right - 126, 5, 40, label("refresh"), this::refresh);
         button(right - 83, 5, 42, label("folder"), () -> Blaze3D.openPath(folder));
+        button(right - 38, 5, 38, label("settings"), () -> minecraft.gui.setScreen(new ConfigScreen(this)));
         button(6, height - 25, 20, Component.literal("−"), () -> resizeGrid(-1));
         button(46, height - 25, 20, Component.literal("+"), () -> resizeGrid(1));
         button(72, height - 25, 56, label(selecting ? "cancel" : "select"), () -> {
