@@ -16,6 +16,11 @@ public final class Images {
     }
 
     public static BufferedImage read(Path path, int limit) throws IOException {
+        return readIfFits(path, limit, Long.MAX_VALUE);
+    }
+
+    /** Returns null before decoding when a speculative read would exceed its pixel budget. */
+    public static BufferedImage readIfFits(Path path, int limit, long pixelBudget) throws IOException {
         try (var stream = new BufferedInputStream(Files.newInputStream(path), 65536);
              var input = new MemoryCacheImageInputStream(stream)) {
             var readers = ImageIO.getImageReaders(input);
@@ -29,6 +34,9 @@ public final class Images {
                 int height = reader.getHeight(0);
                 if ((long) width * height > 100_000_000L) {
                     throw new IOException("Image exceeds 100 megapixels");
+                }
+                if ((long) width * height > pixelBudget) {
+                    return null;
                 }
                 int step = Math.max(1, Math.max(width, height) / limit);
                 var params = reader.getDefaultReadParam();
