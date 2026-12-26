@@ -23,5 +23,7 @@
   "modern_screenshot_gallery.favorite": "收藏",
   "modern_screenshot_gallery.unfavorite": "取消收藏",
   "modern_screenshot_gallery.reset": "重置",
-  "modern_screenshot_gallery.save": "保存"
+  "modern_screenshot_gallery.save": "保存",
+  "modern_screenshot_gallery.copy": "复制",
+  "modern_screenshot_gallery.copied": "已复制到剪贴板"
 }

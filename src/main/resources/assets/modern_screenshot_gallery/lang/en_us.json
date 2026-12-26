@@ -23,5 +23,7 @@
   "modern_screenshot_gallery.favorite": "Favorite",
   "modern_screenshot_gallery.unfavorite": "Unstar",
   "modern_screenshot_gallery.reset": "Reset",
-  "modern_screenshot_gallery.save": "Save"
+  "modern_screenshot_gallery.save": "Save",
+  "modern_screenshot_gallery.copy": "Copy",
+  "modern_screenshot_gallery.copied": "Copied to clipboard"
 }

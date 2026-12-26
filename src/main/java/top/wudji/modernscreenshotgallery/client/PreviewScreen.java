@@ -66,6 +66,7 @@ public final class PreviewScreen extends PhotoScreen {
             button(5, height / 2 - 10, 20, Component.literal("<"), () -> change(-1));
             button(width - 25, height / 2 - 10, 20, Component.literal(">"), () -> change(1));
         }
+        button(width / 2 - 33, height - 46, 66, label("copy"), this::copyPhoto);
         int step = Math.min(92, (width - 8) / 4);
         int left = (width - 4 * step) / 2;
         int y = height - 24;
@@ -80,6 +81,11 @@ public final class PreviewScreen extends PhotoScreen {
             rebuildWidgets();
         });
         button(left + 3 * step, y, step - 2, label("delete"), this::delete);
+    }
+
+    public void copyPhoto() {
+        Photo current = photo();
+        copy(() -> Images.read(current.path(), Integer.MAX_VALUE));
     }
 
     private void rename() {
@@ -126,10 +132,10 @@ public final class PreviewScreen extends PhotoScreen {
             String caption = photo().name() + "  " + dimensions + "  " + Math.round(zoom * 100) + "%";
             graphics.centeredText(font, font.plainSubstrByWidth(caption, width - 138), width / 2, 11, -1);
         }
-        graphics.enableScissor(0, 29, width, height - 29);
+        graphics.enableScissor(0, 29, width, height - 49);
         if (texture != null) {
-            texture.draw(graphics, width / 2 + (int) panX, height / 2 + (int) panY,
-                    (int) (width * zoom), (int) ((height - 58) * zoom));
+            texture.draw(graphics, width / 2 + (int) panX, height / 2 - 10 + (int) panY,
+                    (int) (width * zoom), (int) ((height - 78) * zoom));
         } else {
             graphics.centeredText(font, label("loading"), width / 2, height / 2, -1);
         }
@@ -170,7 +176,7 @@ public final class PreviewScreen extends PhotoScreen {
     public boolean mouseScrolled(double x, double y, double dx, double dy) {
         double next = Math.clamp(zoom * Math.pow(1.15, dy), 0.25, 16);
         panX += (x - width / 2.0 - panX) * (1 - next / zoom);
-        panY += (y - height / 2.0 - panY) * (1 - next / zoom);
+        panY += (y - height / 2.0 + 10 - panY) * (1 - next / zoom);
         zoom = next;
         return true;
     }

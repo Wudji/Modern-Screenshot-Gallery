@@ -6,6 +6,9 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import top.wudji.modernscreenshotgallery.clipboard.ImageClipboard;
+
+import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -60,6 +63,14 @@ public abstract class PhotoScreen extends Screen {
                 minecraft.execute(() -> failure(error));
             }
         });
+    }
+
+    protected void copy(Callable<BufferedImage> render) {
+        notice(label("loading"));
+        background(() -> {
+            ImageClipboard.copy(render.call());
+            return label("copied");
+        }, this::notice);
     }
 
     protected void failure(Exception error) {
