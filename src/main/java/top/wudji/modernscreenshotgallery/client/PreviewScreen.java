@@ -12,12 +12,14 @@ import top.wudji.modernscreenshotgallery.library.Images;
 import top.wudji.modernscreenshotgallery.library.Photo;
 
 import java.nio.file.Files;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.CompletionException;
 
 import static top.wudji.modernscreenshotgallery.ModernScreenshotGallery.LOGGER;
 
 public final class PreviewScreen extends PhotoScreen {
+    private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final long SLIDE_DURATION = 190_000_000L;
     private final List<Photo> photos;
     private final PreviewLoader loader = new PreviewLoader(WORKERS, PhotoTexture.Pixels::prepare);
@@ -34,6 +36,7 @@ public final class PreviewScreen extends PhotoScreen {
     private boolean failed;
     private Photo loaded;
     private String dimensions = "";
+    private Component details;
     private boolean info;
     private boolean renaming;
     private String newName;
@@ -107,6 +110,10 @@ public final class PreviewScreen extends PhotoScreen {
         view.resize(width, height - 78);
         loaded = frame.photo();
         dimensions = pixels.width() + " × " + pixels.height();
+        String metadata = loaded.info().describe();
+        String summary = "%s · %.2f MiB · %s".formatted(dimensions, loaded.bytes() / 1048576.0,
+                TIMESTAMP.format(loaded.taken()));
+        details = Component.literal(metadata.isBlank() ? summary : summary + "\n" + metadata);
         index = requestedIndex;
         if (direction != 0) {
             rebuildWidgets();
@@ -241,13 +248,10 @@ public final class PreviewScreen extends PhotoScreen {
                 graphics.fill(x, height - 57, x + 3, height - 54, i == active ? -1 : 0x80909090);
             }
         }
-        if (info) {
-            String details = "%s · %.2f MiB · %s%n%s".formatted(dimensions, photo().bytes() / 1048576.0,
-                    photo().taken().withNano(0), photo().info().describe());
-            Component text = Component.literal(details);
+        if (info && details != null) {
             int w = Math.min(285, width - 30);
-            graphics.fill(8, 36, w + 20, 48 + font.wordWrapHeight(text, w), 0xd0101010);
-            graphics.textWithWordWrap(font, text, 14, 42, w, -1);
+            graphics.fill(8, 36, w + 20, 48 + font.wordWrapHeight(details, w), 0xd0101010);
+            graphics.textWithWordWrap(font, details, 14, 42, w, -1);
         }
         graphics.disableScissor();
         super.extractRenderState(graphics);
