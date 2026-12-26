@@ -86,12 +86,18 @@ public record Watermark(Template template, Palette.Mode mode, Badge badge, Strin
         g.setColor(palette.text());
         if (template == Template.FRAME || template == Template.GLASS) {
             if (icon != null) {
-                g.drawImage(icon, x + width / 2 - unit / 2, y - unit * 3 / 2, unit, unit, null);
+                g.drawImage(icon, x + width / 2 - unit / 2, y - unit * 7 / 4, unit, unit, null);
             }
             String line = note.isBlank() ? heading : heading + "   ·   " + note;
             fit(g, line, unit, left, right, y + unit / 3, 0, true);
             fit(g, subtitle, unit * 2 / 3, left, right, y + unit * 5 / 4, 0, false);
             return;
+        }
+        if (template == Template.POLAROID) {
+            fit(g, heading, unit * 5 / 4, left, right, y - unit / 2, -1, true);
+            fit(g, note, unit * 3 / 4, left, right - unit, y + unit * 2 / 3, -1, false);
+            heading = "";
+            y += unit * 3 / 2;
         }
         int split = heading.isBlank() ? left : x + width * 44 / 100;
         if (!heading.isBlank()) {
@@ -101,14 +107,16 @@ public record Watermark(Template template, Palette.Mode mode, Badge badge, Strin
         int start = split;
         if (icon != null) {
             int side = unit * 5 / 4;
-            if (heading.isBlank()) {
-                start = Math.max(left, right - side - unit - subtitle.length() * unit * 2 / 5);
-            }
+            Font caption = new Font(Font.SANS_SERIF, Font.PLAIN, unit * 3 / 4);
+            int textWidth = g.getFontMetrics(caption).stringWidth(subtitle);
+            start = Math.max(split, right - side - unit - textWidth);
             g.drawImage(icon, start, y - side / 2, side, side, null);
             start += side + unit / 2;
         }
-        g.setColor(palette.accent());
-        g.fillRect(start, y - unit / 2, Math.max(1, unit / 18), unit);
+        if (icon != null || !heading.isBlank()) {
+            g.setColor(palette.accent());
+            g.fillRect(start, y - unit / 2, Math.max(1, unit / 18), unit);
+        }
         g.setColor(palette.text());
         fit(g, subtitle, unit * 3 / 4, start + unit / 2, right, y + unit / 4, 1, false);
     }

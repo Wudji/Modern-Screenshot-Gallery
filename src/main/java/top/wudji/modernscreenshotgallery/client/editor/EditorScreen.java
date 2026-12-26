@@ -290,13 +290,16 @@ public final class EditorScreen extends PhotoScreen {
 
     private Callable<BufferedImage> export() {
         var state = session.state();
-        return () -> state.render(Images.read(photo.path(), Integer.MAX_VALUE), photo, badges::get, true);
+        Photo current = photo;
+        return () -> state.render(Images.read(current.path(), Integer.MAX_VALUE), current, badges::get, true);
     }
 
     private void save() {
         var operation = export();
         notice(label("loading"));
-        background(() -> Images.saveCopy(photo, operation.call()), path -> notice(label("saved", path.getFileName())));
+        Photo current = photo;
+        background(() -> Images.saveCopy(current, operation.call()),
+                path -> notice(label("saved", path.getFileName().toString())));
     }
 
     private void renderPreview() {
@@ -309,9 +312,10 @@ public final class EditorScreen extends PhotoScreen {
         var source = proxy;
         var state = session.state();
         boolean showMark = tab == 1;
+        Photo current = photo;
         CanvasEdit stroke = points.isEmpty() || cropping ? null : stroke();
         background(() -> {
-            BufferedImage image = state.render(source, photo, badges::get, showMark);
+            BufferedImage image = state.render(source, current, badges::get, showMark);
             return PhotoTexture.Pixels.prepare(stroke == null ? image : stroke.apply(image));
         }, image -> {
             if (request == generation) {
