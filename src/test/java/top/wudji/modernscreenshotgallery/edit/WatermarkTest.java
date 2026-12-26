@@ -13,6 +13,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WatermarkTest {
     @Test
+    void prefersCapturedWorldAndLeavesMissingWorldBlank() {
+        var saved = new CaptureInfo(null, null, "Survival", null);
+        assertEquals("Survival", saved.worldOr("Other server"));
+        assertEquals("Other server", CaptureInfo.EMPTY.worldOr("Other server"));
+        assertEquals("", CaptureInfo.EMPTY.worldOr(""));
+    }
+
+    @Test
     void accentCoversEntireFrameAndCaptionAreasAreEditable() {
         var photo = new Photo(Path.of("2026-12-26_15.30.00.png"), 0, 0, CaptureInfo.EMPTY);
         var font = new PixelFont(new BufferedImage(128, 128, BufferedImage.TYPE_INT_RGB));

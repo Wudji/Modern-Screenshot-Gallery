@@ -118,7 +118,8 @@
   "modern_screenshot_gallery.player": "玩家名",
   "modern_screenshot_gallery.hidden": "隐藏",
   "modern_screenshot_gallery.custom": "自定义文字",
-  "modern_screenshot_gallery.makeDefault": "应用并设为默认",
+  "modern_screenshot_gallery.makeDefault": "设为默认",
   "modern_screenshot_gallery.restore": "恢复默认",
-  "modern_screenshot_gallery.editText": "点击修改文字"
+  "modern_screenshot_gallery.editText": "点击修改文字",
+  "modern_screenshot_gallery.auto_world": "自动存档/服务器"
 }

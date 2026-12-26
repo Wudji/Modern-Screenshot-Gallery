@@ -63,7 +63,11 @@ public final class ConfigScreen extends PhotoScreen {
                 cycle(1, GalleryConfig.PALETTE, Palette.Mode.values());
                 cycle(2, GalleryConfig.BADGE, Watermark.Badge.values());
                 field(left + 1, top + 71, span * PAGES.length - 4, "signature", GalleryConfig.SIGNATURE.get(),
-                        GalleryConfig.SIGNATURE::set);
+                        value -> {
+                            GalleryConfig.SIGNATURE.set(value);
+                            GalleryConfig.SIGNATURE_SOURCE.set(value.isBlank()
+                                    ? CaptionSource.AUTO_WORLD : CaptionSource.CUSTOM);
+                        });
             }
         }
         button(width / 2 - 80, height - 27, 160, CommonComponents.GUI_DONE, this::onClose);

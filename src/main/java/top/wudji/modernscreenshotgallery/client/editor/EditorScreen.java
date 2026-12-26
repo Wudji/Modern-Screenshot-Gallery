@@ -269,7 +269,9 @@ public final class EditorScreen extends PhotoScreen {
                 break;
             }
         }
-        if (custom.isBlank()) {
+        if (custom.equals(CaptionSource.defaultText(slot, photo))) {
+            source = CaptionSource.configured(slot);
+        } else if (custom.isBlank()) {
             source = CaptionSource.HIDDEN;
         }
         rebuildWidgets();
@@ -294,7 +296,8 @@ public final class EditorScreen extends PhotoScreen {
             custom = value;
             source = CaptionSource.CUSTOM;
         });
-        button(x, y + 89, 196, label("makeDefault"), () -> applyText(true));
+        presetButton(CaptionSource.AUTO_WORLD, x, y + 89);
+        button(x + 99, y + 89, 97, label("makeDefault"), () -> applyText(true));
         button(x, y + 111, 97, label("cancel"), this::closePopup);
         button(x + 99, y + 111, 97, CommonComponents.GUI_DONE, () -> applyText(false));
     }
@@ -306,7 +309,7 @@ public final class EditorScreen extends PhotoScreen {
             custom = value;
             rebuildWidgets();
         });
-        button.active = choice == CaptionSource.HIDDEN || !value.isBlank();
+        button.active = choice == CaptionSource.HIDDEN || choice == CaptionSource.AUTO_WORLD || !value.isBlank();
         if (button.active && !value.isEmpty()) {
             button.setTooltip(Tooltip.create(Component.literal(value)));
         }
@@ -314,6 +317,9 @@ public final class EditorScreen extends PhotoScreen {
 
     private void applyText(boolean saveDefault) {
         if (saveDefault) {
+            if (source == CaptionSource.CUSTOM && custom.isBlank()) {
+                source = CaptionSource.HIDDEN;
+            }
             source.save(editing, custom);
         }
         var updated = session.state().mark().withText(editing, custom);

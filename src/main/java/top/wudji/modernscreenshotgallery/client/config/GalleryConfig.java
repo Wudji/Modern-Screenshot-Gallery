@@ -28,7 +28,7 @@ public final class GalleryConfig {
     public static final ForgeConfigSpec.EnumValue<CaptionSource> TITLE_SOURCE =
             BUILDER.defineEnum("headingSource", CaptionSource.PLAYER);
     public static final ForgeConfigSpec.EnumValue<CaptionSource> SIGNATURE_SOURCE =
-            BUILDER.defineEnum("signatureSource", CaptionSource.CUSTOM);
+            BUILDER.defineEnum("signatureSource", CaptionSource.AUTO_WORLD);
     public static final ForgeConfigSpec.EnumValue<CaptionSource> CAPTION_SOURCE =
             BUILDER.defineEnum("captionSource", CaptionSource.TIME);
     public static final ForgeConfigSpec SPEC = BUILDER.build();

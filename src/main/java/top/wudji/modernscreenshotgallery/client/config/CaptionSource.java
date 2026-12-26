@@ -6,12 +6,13 @@ import top.wudji.modernscreenshotgallery.edit.Watermark.Slot;
 import top.wudji.modernscreenshotgallery.library.Photo;
 
 public enum CaptionSource {
-    PLAYER, CAPTURED_WORLD, CURRENT_WORLD, TIME, CUSTOM, HIDDEN;
+    PLAYER, AUTO_WORLD, CAPTURED_WORLD, CURRENT_WORLD, TIME, CUSTOM, HIDDEN;
 
     public String resolve(Photo photo, String custom) {
         Minecraft client = Minecraft.getInstance();
         return switch (this) {
             case PLAYER -> client.getGameProfile().name();
+            case AUTO_WORLD -> photo.info().worldOr(CURRENT_WORLD.resolve(photo, ""));
             case CAPTURED_WORLD -> photo.info().world() == null ? "" : photo.info().world();
             case CURRENT_WORLD -> {
                 if (client.getSingleplayerServer() != null) {
@@ -28,7 +29,11 @@ public enum CaptionSource {
     public static CaptionSource configured(Slot slot) {
         return switch (slot) {
             case HEADING -> GalleryConfig.TITLE_SOURCE.get();
-            case SIGNATURE -> GalleryConfig.SIGNATURE_SOURCE.get();
+            case SIGNATURE -> {
+                var saved = GalleryConfig.SIGNATURE_SOURCE.get();
+                // Earlier builds used CUSTOM with an empty string as the default.
+                yield saved == CUSTOM && GalleryConfig.SIGNATURE.get().isBlank() ? AUTO_WORLD : saved;
+            }
             case CAPTION -> GalleryConfig.CAPTION_SOURCE.get();
         };
     }
@@ -42,12 +47,7 @@ public enum CaptionSource {
     }
 
     public static String defaultText(Slot slot, Photo photo) {
-        var source = configured(slot);
-        String value = source.resolve(photo, custom(slot));
-        if (value.isBlank() && (source == CAPTURED_WORLD || source == CURRENT_WORLD)) {
-            return PLAYER.resolve(photo, "");
-        }
-        return value;
+        return configured(slot).resolve(photo, custom(slot));
     }
 
     public void save(Slot slot, String custom) {

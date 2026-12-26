@@ -118,7 +118,8 @@
   "modern_screenshot_gallery.player": "Player name",
   "modern_screenshot_gallery.hidden": "Hidden",
   "modern_screenshot_gallery.custom": "Custom text",
-  "modern_screenshot_gallery.makeDefault": "Apply and set as default",
+  "modern_screenshot_gallery.makeDefault": "Set default",
   "modern_screenshot_gallery.restore": "Use default",
-  "modern_screenshot_gallery.editText": "Click to change text"
+  "modern_screenshot_gallery.editText": "Click to change text",
+  "modern_screenshot_gallery.auto_world": "Auto world"
 }
