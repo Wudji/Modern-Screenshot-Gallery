@@ -2,9 +2,12 @@ package top.wudji.modernscreenshotgallery.client.editor;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.ScrollableLayout;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -54,7 +57,7 @@ public final class EditorScreen extends PhotoScreen {
     private boolean rendering;
     private boolean comparing;
     private int tab;
-    private int page;
+    private ScrollableLayout options;
     private int panel;
     private int span;
     private int brush = 4;
@@ -117,15 +120,15 @@ public final class EditorScreen extends PhotoScreen {
             int index = i;
             button((width - 3 * step) / 2 + i * step, 4, step - 2, label(TABS[i]), () -> {
                 tab = index;
-                page = 0;
+                options = null;
                 cropping = false;
                 refresh();
             }).active = i != tab;
         }
-        switch (tab) {
-            case 0 -> adjustments();
-            case 1 -> watermark();
-            case 2 -> annotations();
+        if (tab == 2) {
+            annotations();
+        } else {
+            scrollingOptions();
         }
         int left = (width - 194) / 2;
         int y = height - 24;
@@ -142,51 +145,57 @@ public final class EditorScreen extends PhotoScreen {
         addRenderableWidget(new EditorToolButton(left + 170, y, "back", CommonComponents.GUI_BACK, this::onClose));
     }
 
-    private void adjustments() {
-        var preset = session.state().preset();
-        button(panel, 31, span, label(key(preset)), () ->
-                change(state -> state.preset(next(preset, ColorGrade.Preset.values()))));
-        int rows = Math.clamp((height - 110) / 22, 2, 5);
-        int pages = Math.ceilDiv(SLIDERS.length, rows) + 1;
-        page = Math.min(page, pages - 1);
-        if (page == pages - 1) {
-            geometry();
+    private void scrollingOptions() {
+        double offset = options == null ? 0 : options.getScrollAmount();
+        var rows = LinearLayout.vertical().spacing(3);
+        var scrollbar = AbstractScrollArea.defaultSettings(23);
+        int spacing = 3;
+        span -= scrollbar.scrollbarWidth() + spacing;
+        if (tab == 0) {
+            adjustments(rows);
         } else {
-            for (int i = 0; i < rows && i + page * rows < SLIDERS.length; i++) {
-                int index = page * rows + i;
-                addRenderableWidget(new AdjustmentSlider(panel, 54 + i * 22, span, SLIDERS[index],
-                        index < 8 ? -100 : 0, 100, 0, session.state().adjustment(index), value -> {
-                    session.change(state -> state.adjust(index, value), activeSlider == index);
-                    activeSlider = index;
-                    dirty = true;
-                }));
-            }
+            watermark(rows);
         }
-        pages(pages);
+        options = new ScrollableLayout(minecraft, rows, height - 62, scrollbar, spacing,
+                ScrollableLayout.ReserveStrategy.RIGHT, null);
+        options.arrangeElements();
+        options.setPosition(panel, 31);
+        options.setScrollAmount(offset);
+        options.visitWidgets(this::addRenderableWidget);
     }
 
-    private void pages(int count) {
-        button(panel, height - 52, span, Component.literal("‹   " + (page + 1) + " / " + count + "   ›"), () -> {
-            page = (page + (minecraft.hasShiftDown() ? count - 1 : 1)) % count;
-            rebuildWidgets();
-        });
+    private Button option(LinearLayout row, int width, Component text, Runnable action) {
+        return row.addChild(Button.builder(text, button -> action.run()).width(width).build());
     }
 
-    private void geometry() {
-        int w = span / 2;
-        button(panel, 54, w - 1, label("rotate"), () -> transform(Tool.ROTATE));
-        button(panel + w, 54, w, label("crop"), () -> {
+    private void adjustments(LinearLayout rows) {
+        var preset = session.state().preset();
+        option(rows, span, label(key(preset)), () ->
+                change(state -> state.preset(next(preset, ColorGrade.Preset.values()))));
+        for (int i = 0; i < SLIDERS.length; i++) {
+            int index = i;
+            rows.addChild(new AdjustmentSlider(0, 0, span, SLIDERS[index],
+                    index < 8 ? -100 : 0, 100, 0, session.state().adjustment(index), value -> {
+                session.change(state -> state.adjust(index, value), activeSlider == index);
+                activeSlider = index;
+                dirty = true;
+            }));
+        }
+        int half = (span - 2) / 2;
+        var first = rows.addChild(LinearLayout.horizontal().spacing(2));
+        option(first, half, label("rotate"), () -> transform(Tool.ROTATE));
+        option(first, span - half - 2, label("crop"), () -> {
             cropping = true;
             notice(label("dragCrop"));
         });
-        button(panel, 77, w - 1, label("flip_x"), () -> transform(Tool.FLIP_X));
-        button(panel + w, 77, w, label("flip_y"), () -> transform(Tool.FLIP_Y));
-        String[] names = {"16:9", "4:3", "1:1"};
-        double[] ratios = {16.0 / 9, 4.0 / 3, 1};
-        for (int i = 0; i < ratios.length; i++) {
-            double ratio = ratios[i];
-            button(panel + i * span / 3, 100, span / 3 - 1, Component.literal(names[i]), () -> crop(ratio));
-        }
+        var flips = rows.addChild(LinearLayout.horizontal().spacing(2));
+        option(flips, half, label("flip_x"), () -> transform(Tool.FLIP_X));
+        option(flips, span - half - 2, label("flip_y"), () -> transform(Tool.FLIP_Y));
+        var ratios = rows.addChild(LinearLayout.horizontal().spacing(2));
+        int third = (span - 4) / 3;
+        option(ratios, third, Component.literal("16:9"), () -> crop(16.0 / 9));
+        option(ratios, third, Component.literal("4:3"), () -> crop(4.0 / 3));
+        option(ratios, span - third * 2 - 4, Component.literal("1:1"), () -> crop(1));
     }
 
     private void transform(Tool operation) {
@@ -204,56 +213,54 @@ public final class EditorScreen extends PhotoScreen {
         change(state -> state.add(new CanvasEdit(Tool.CROP, selection, 0, 0, "")));
     }
 
-    private void watermark() {
+    private void watermark(LinearLayout rows) {
         Watermark mark = session.state().mark();
-        button(panel, 31, span, label(mark == null ? "enableMark" : "disableMark"), () -> {
+        option(rows, span, label(mark == null ? "enableMark" : "disableMark"), () -> {
             Watermark defaults = new Watermark(GalleryConfig.TEMPLATE.get(), GalleryConfig.PALETTE.get(),
                     GalleryConfig.BADGE.get(), CaptionSource.defaultText(Slot.HEADING, photo),
                     CaptionSource.defaultText(Slot.SIGNATURE, photo), CaptionSource.defaultText(Slot.CAPTION, photo),
                     3, false, false, false, false);
-            page = 0;
+            options = null;
             change(state -> state.mark(mark == null ? defaults : null));
         }).active = metadataReady;
         if (mark == null) {
             return;
         }
-        if (page == 0) {
-            button(panel, 54, span, label(key(mark.template())), () -> updateMark(0));
-            boolean dateOnly = mark.template() == Watermark.Template.CCD;
-            button(panel, 77, span, label(key(mark.mode())), () -> updateMark(1))
-                    .active = !dateOnly && mark.template() != Watermark.Template.FILM;
-            button(panel, 100, span, label(key(mark.badge())), () -> updateMark(2)).active = !dateOnly;
-            int half = span / 2;
-            textButton(Slot.HEADING, panel, 123, half - 1, mark).active = !dateOnly;
-            textButton(Slot.SIGNATURE, panel + half, 123, half, mark).active = !dateOnly;
-            textButton(Slot.CAPTION, panel, 146, span, mark);
-        } else {
-            var info = photo.info();
-            if (mark.template() == Watermark.Template.CORNER) {
-                button(panel, 54, span, label("corner" + mark.corner()), () -> updateMark(3));
-            }
-            if (info.describe().isBlank()) {
-                button(panel, 77, span, label("timeOnly"), this::rebuildWidgets).active = false;
-            }
-            markOption(77, "graphics", 4, mark.graphics(), info.graphics());
-            markOption(100, "biome", 5, mark.biome(), info.biome());
-            markOption(123, "world", 6, mark.world(), info.world());
-            markOption(146, "coords", 7, mark.coordinates(), info.coordinates());
+        option(rows, span, label(key(mark.template())), () -> updateMark(0));
+        boolean dateOnly = mark.template() == Watermark.Template.CCD;
+        option(rows, span, label(key(mark.mode())), () -> updateMark(1))
+                .active = !dateOnly && mark.template() != Watermark.Template.FILM;
+        option(rows, span, label(key(mark.badge())), () -> updateMark(2)).active = !dateOnly;
+        var names = rows.addChild(LinearLayout.horizontal().spacing(2));
+        int half = (span - 2) / 2;
+        textButton(names, Slot.HEADING, half, mark).active = !dateOnly;
+        textButton(names, Slot.SIGNATURE, span - half - 2, mark).active = !dateOnly;
+        textButton(rows, Slot.CAPTION, span, mark);
+        if (mark.template() == Watermark.Template.CORNER) {
+            option(rows, span, label("corner" + mark.corner()), () -> updateMark(3));
         }
-        pages(2);
+        var info = photo.info();
+        if (info.describe().isBlank()) {
+            option(rows, span, label("timeOnly"), this::rebuildWidgets).active = false;
+        }
+        markOption(rows, "graphics", 4, mark.graphics(), info.graphics());
+        markOption(rows, "biome", 5, mark.biome(), info.biome());
+        markOption(rows, "world", 6, mark.world(), info.world());
+        markOption(rows, "coords", 7, mark.coordinates(), info.coordinates());
     }
 
-    private Button textButton(Slot slot, int x, int y, int w, Watermark mark) {
-        var button = button(x, y, w, label(key(slot)), () -> openText(slot, x, y));
+    private Button textButton(LinearLayout row, Slot slot, int width, Watermark mark) {
+        var button = Button.builder(label(key(slot)), clicked -> openText(slot, clicked.getX(), clicked.getY()))
+                .width(width).build();
         button.setTooltip(Tooltip.create(mark.value(slot).isBlank()
                 ? label("hidden") : Component.literal(mark.value(slot))));
-        return button;
+        return row.addChild(button);
     }
 
-    private void markOption(int y, String key, int index, boolean enabled, String value) {
+    private void markOption(LinearLayout rows, String key, int index, boolean enabled, String value) {
         if (value != null) {
             Component text = Component.literal(enabled ? "✓ " : "○ ").append(label(key));
-            button(panel, y, span, text, () -> updateMark(index));
+            option(rows, span, text, () -> updateMark(index));
         }
     }
 
