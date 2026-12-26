@@ -36,7 +36,10 @@ import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
 public final class EditorScreen extends PhotoScreen {
-    private static final String[] TABS = {"adjust", "watermark", "annotate"};
+    private enum Tab {
+        ANNOTATE, ADJUST, WATERMARK
+    }
+
     private static final String[] SLIDERS = {"exposure", "contrast", "highlights", "shadows", "saturation",
             "vibrance", "temperature", "tint", "vignette", "sharpen"};
     private static final int[] COLORS = {0xff4848, 0xff9b38, 0xffdf37, 0x58d876, 0x47cfff, 0xb377fa, 0xffffff, 0x121212};
@@ -56,7 +59,7 @@ public final class EditorScreen extends PhotoScreen {
     private boolean dirty;
     private boolean rendering;
     private boolean comparing;
-    private int tab;
+    private Tab tab = Tab.ANNOTATE;
     private ScrollableLayout options;
     private int panel;
     private int span;
@@ -116,17 +119,18 @@ public final class EditorScreen extends PhotoScreen {
             textPopup();
             return;
         }
-        int step = Math.min(110, (width - 10) / 3);
-        for (int i = 0; i < TABS.length; i++) {
-            int index = i;
-            button((width - 3 * step) / 2 + i * step, 4, step - 2, label(TABS[i]), () -> {
-                tab = index;
+        Tab[] tabs = Tab.values();
+        int step = Math.min(110, (width - 10) / tabs.length);
+        int start = (width - tabs.length * step) / 2;
+        for (Tab choice : tabs) {
+            button(start + choice.ordinal() * step, 4, step - 2, label(key(choice)), () -> {
+                tab = choice;
                 options = null;
                 cropping = false;
                 refresh();
-            }).active = i != tab;
+            }).active = choice != tab;
         }
-        if (tab == 2) {
+        if (tab == Tab.ANNOTATE) {
             annotations();
         } else {
             scrollingOptions();
@@ -152,7 +156,7 @@ public final class EditorScreen extends PhotoScreen {
         var scrollbar = AbstractScrollArea.defaultSettings(23);
         int spacing = 3;
         span -= scrollbar.scrollbarWidth() + spacing;
-        if (tab == 0) {
+        if (tab == Tab.ADJUST) {
             adjustments(rows);
         } else {
             watermark(rows);
@@ -430,7 +434,7 @@ public final class EditorScreen extends PhotoScreen {
         int request = generation;
         var source = proxy;
         var state = session.state();
-        boolean showMark = tab == 1;
+        boolean showMark = tab == Tab.WATERMARK;
         Photo current = photo;
         CanvasEdit stroke = points.isEmpty() || cropping ? null : stroke();
         background(() -> {
@@ -507,7 +511,7 @@ public final class EditorScreen extends PhotoScreen {
     }
 
     private Watermark.Area areaAt(double x, double y) {
-        if (tab == 1 && !comparing && bounds != null && session.state().mark() != null) {
+        if (tab == Tab.WATERMARK && !comparing && bounds != null && session.state().mark() != null) {
             for (var area : areas) {
                 if (screenArea(area).contains(x, y)) {
                     return area;
@@ -553,7 +557,8 @@ public final class EditorScreen extends PhotoScreen {
             openText(area.slot(), (int) event.x(), (int) event.y() + 3);
             return true;
         }
-        if ((tab == 2 || cropping) && bounds != null && event.isLeftMouse() && bounds.contains(event.x(), event.y())) {
+        if ((tab == Tab.ANNOTATE || cropping) && bounds != null
+                && event.isLeftMouse() && bounds.contains(event.x(), event.y())) {
             clearFocus();
             if (tool == Tool.TEXT && !cropping && text.isBlank()) {
                 notice(label("enterText"));
