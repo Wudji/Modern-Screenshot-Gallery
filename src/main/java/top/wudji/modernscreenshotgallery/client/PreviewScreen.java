@@ -1,7 +1,6 @@
 package top.wudji.modernscreenshotgallery.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -9,7 +8,6 @@ import top.wudji.modernscreenshotgallery.client.editor.EditorScreen;
 import top.wudji.modernscreenshotgallery.library.Images;
 import top.wudji.modernscreenshotgallery.library.Photo;
 
-import java.nio.file.Files;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.CompletionException;
@@ -189,16 +187,7 @@ public final class PreviewScreen extends PhotoScreen {
     }
 
     private void delete() {
-        Photo current = photo();
-        McCompat.setScreen(client, new ConfirmScreen(yes -> {
-            McCompat.setScreen(client, this);
-            if (yes) {
-                background(() -> Files.deleteIfExists(current.path()), deleted -> {
-                    Favorites.replaced(current.name(), null);
-                    onClose();
-                });
-            }
-        }, label("confirmDelete", 1), Component.literal(current.name())));
+        McCompat.setScreen(client, new DeleteScreenshotsScreen(this, List.of(photo()), this::onClose));
     }
 
     private void change(int delta) {

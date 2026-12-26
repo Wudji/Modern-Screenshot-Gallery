@@ -1,6 +1,5 @@
 package top.wudji.modernscreenshotgallery.client;
 
-import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -8,6 +7,8 @@ import net.minecraft.util.FormattedCharSequence;
 import top.wudji.modernscreenshotgallery.library.Maths;
 import top.wudji.modernscreenshotgallery.library.Photo;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,13 +17,14 @@ final class DeleteScreenshotsScreen extends PhotoScreen {
     private static final int BOTTOM = 42;
     private final List<Photo> batch;
     private final List<FormattedCharSequence> lines = new ArrayList<>();
-    private final BooleanConsumer callback;
+    private final Runnable afterDelete;
+    private boolean deleting;
     private int scroll;
 
-    DeleteScreenshotsScreen(Screen parent, List<Photo> batch, BooleanConsumer callback) {
+    DeleteScreenshotsScreen(Screen parent, List<Photo> batch, Runnable afterDelete) {
         super(parent, "name");
         this.batch = batch;
-        this.callback = callback;
+        this.afterDelete = afterDelete;
     }
 
     @Override
@@ -32,9 +34,39 @@ final class DeleteScreenshotsScreen extends PhotoScreen {
             lines.addAll(font.split(Component.literal(photo.name()), width - 48));
         }
         int y = height - 28;
-        button(width / 2 - 155, y, 150, CommonComponents.GUI_YES, () -> callback.accept(true));
-        button(width / 2 + 5, y, 150, CommonComponents.GUI_NO, () -> callback.accept(false));
+        button(width / 2 - 155, y, 150, CommonComponents.GUI_YES, this::delete).active = !deleting;
+        button(width / 2 + 5, y, 150, CommonComponents.GUI_NO, this::onClose).active = !deleting;
         scroll = Maths.clamp(scroll, 0, maxScroll());
+    }
+
+    private void delete() {
+        deleting = true;
+        rebuildWidgets();
+        background(this::removeFiles, deleted -> {
+            Favorites.remove(deleted);
+            afterDelete.run();
+        });
+    }
+
+    private List<Photo> removeFiles() throws IOException {
+        List<Photo> deleted = new ArrayList<>();
+        try {
+            for (Photo photo : batch) {
+                Files.deleteIfExists(photo.path());
+                deleted.add(photo);
+            }
+            return deleted;
+        } catch (IOException error) {
+            client.execute(() -> Favorites.remove(deleted));
+            throw error;
+        }
+    }
+
+    @Override
+    protected void failure(Exception error) {
+        deleting = false;
+        rebuildWidgets();
+        super.failure(error);
     }
 
     private int maxScroll() {
@@ -83,6 +115,8 @@ final class DeleteScreenshotsScreen extends PhotoScreen {
 
     @Override
     public void onClose() {
-        callback.accept(false);
+        if (!deleting) {
+            super.onClose();
+        }
     }
 }

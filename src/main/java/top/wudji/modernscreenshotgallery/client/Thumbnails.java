@@ -62,6 +62,9 @@ final class Thumbnails implements AutoCloseable {
                 }
             });
         } catch (IOException | RuntimeException error) {
+            if (closed) {
+                return;
+            }
             LOGGER.warn("Cannot decode {}", photo.path(), error);
             Minecraft.getInstance().execute(() -> {
                 pending.remove(photo);

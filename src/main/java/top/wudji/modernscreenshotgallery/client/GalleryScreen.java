@@ -12,7 +12,6 @@ import top.wudji.modernscreenshotgallery.library.Images;
 import top.wudji.modernscreenshotgallery.library.Maths;
 import top.wudji.modernscreenshotgallery.library.Photo;
 
-import java.nio.file.Files;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -69,7 +68,15 @@ public final class GalleryScreen extends PhotoScreen {
             thumbnails.close();
         }
         thumbnails = new Thumbnails();
+        // The previous list can still reference files removed or renamed on another screen.
+        filterId++;
+        drag = null;
+        photos = List.of();
+        matches = List.of();
         loading = true;
+        if (selecting && deleteButton != null) {
+            updateSelection();
+        }
         int request = ++generation;
         background(() -> Photo.scan(folder), result -> {
             if (request == generation) {
@@ -120,7 +127,9 @@ public final class GalleryScreen extends PhotoScreen {
         cellWidth = (width - 16) / columns;
         int maxRows = GalleryConfig.LIMIT.get() / columns - 1;
         rowHeight = Math.max((cellWidth - 6) * 9 / 16 + 26, Maths.ceilDiv(height - 2 * TOP, maxRows));
-        scroll = Math.min(scroll, maxScroll());
+        if (!loading) {
+            scroll = Math.min(scroll, maxScroll());
+        }
         scrollTarget = scroll;
     }
 
@@ -151,7 +160,9 @@ public final class GalleryScreen extends PhotoScreen {
     private void resetFilter() {
         scroll = 0;
         scrollTarget = 0;
-        filter();
+        if (!photos.isEmpty()) {
+            filter();
+        }
         rebuildWidgets();
     }
 
@@ -186,7 +197,7 @@ public final class GalleryScreen extends PhotoScreen {
     }
 
     private void updateSelection() {
-        boolean enabled = !selected.isEmpty();
+        boolean enabled = !loading && !selected.isEmpty();
         deleteButton.active = enabled;
         deleteButton.setAlpha(enabled ? 1 : .4f);
     }
@@ -449,22 +460,10 @@ public final class GalleryScreen extends PhotoScreen {
     }
 
     private void confirmDelete(List<Photo> batch) {
-        McCompat.setScreen(client, new DeleteScreenshotsScreen(this, batch, yes -> {
+        McCompat.setScreen(client, new DeleteScreenshotsScreen(this, batch, () -> {
+            selected.clear();
+            selecting = false;
             McCompat.setScreen(client, this);
-            if (yes) {
-                background(() -> {
-                    for (Photo photo : batch) {
-                        Files.delete(photo.path());
-                    }
-                    return batch;
-                }, deleted -> {
-                    Favorites.remove(deleted);
-                    selected.clear();
-                    selecting = false;
-                    rebuildWidgets();
-                    refresh();
-                });
-            }
         }));
     }
 
