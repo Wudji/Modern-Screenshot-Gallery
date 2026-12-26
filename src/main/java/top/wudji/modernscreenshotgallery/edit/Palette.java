@@ -3,7 +3,7 @@ package top.wudji.modernscreenshotgallery.edit;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 
-public record Palette(Color background, Color text, Color accent) {
+public record Palette(Color background, Color text) {
     public enum Mode {
         WHITE, BLACK, AMBIENT_LIGHT, AMBIENT_DARK, RICH, ACCENT
     }
@@ -39,13 +39,12 @@ public record Palette(Color background, Color text, Color accent) {
             case AMBIENT_LIGHT -> Color.getHSBColor(hsb[0], hsb[1] * .16f, .98f);
             case AMBIENT_DARK -> Color.getHSBColor(hsb[0], hsb[1] * .65f, .18f);
             case RICH -> Color.getHSBColor(hsb[0], hsb[1], Math.clamp(hsb[2], .28f, .85f));
-            case ACCENT -> new Color(0x191a1e);
+            case ACCENT -> best == 0 ? Color.getHSBColor(hsb[0], hsb[1], hsb[2])
+                    : new Color((vivid >> 8) * 17, (vivid >> 4 & 15) * 17, (vivid & 15) * 17);
         };
         double luminance = luminance(background);
         Color text = luminance > .179 ? Color.BLACK : Color.WHITE;
-        Color accent = mode == Mode.ACCENT
-                ? new Color((vivid >> 8) * 17, (vivid >> 4 & 15) * 17, (vivid & 15) * 17) : text;
-        return new Palette(background, text, accent);
+        return new Palette(background, text);
     }
 
     static double luminance(Color color) {

@@ -1,6 +1,7 @@
 package top.wudji.modernscreenshotgallery.edit;
 
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
@@ -107,6 +108,24 @@ public final class PixelFont {
         float scale = Math.min(Math.max(1, height) / 16f, (right - left) / (float) natural);
         int x = left + (right - left - Math.round(natural * scale)) * (align + 1) / 2;
         int y = centerY - Math.round(8 * scale);
+        if (scale < 1) {
+            // Downsample complete glyphs, not individual strokes, when the caption cannot fit at native size.
+            BufferedImage strip = new BufferedImage(Math.min(natural, 65536), 16, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D ink = strip.createGraphics();
+            ink.setColor(g.getColor());
+            paint(ink, text, 0, 0, 1);
+            ink.dispose();
+            var scaled = (Graphics2D) g.create();
+            scaled.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            scaled.drawImage(strip, x, y, Math.max(1, Math.round(natural * scale)),
+                    Math.max(1, Math.round(16 * scale)), null);
+            scaled.dispose();
+        } else {
+            paint(g, text, x, y, scale);
+        }
+    }
+
+    private void paint(Graphics2D g, String text, int x, int y, float scale) {
         int cursor = 0;
         for (int i = 0; i < text.length();) {
             int code = text.codePointAt(i);
