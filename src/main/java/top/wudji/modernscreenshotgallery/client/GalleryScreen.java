@@ -4,7 +4,6 @@ import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.SpriteIconButton;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -368,11 +367,11 @@ public final class GalleryScreen extends PhotoScreen {
     }
 
     private void deleteSelected() {
-        confirmDelete(List.copyOf(selected));
+        confirmDelete(matches.stream().filter(selected::contains).toList());
     }
 
     private void confirmDelete(List<Photo> batch) {
-        minecraft.gui.setScreen(new ConfirmScreen(yes -> {
+        minecraft.gui.setScreen(new DeleteScreenshotsScreen(batch, yes -> {
             minecraft.gui.setScreen(this);
             if (yes) {
                 background(() -> {
@@ -388,7 +387,7 @@ public final class GalleryScreen extends PhotoScreen {
                     refresh();
                 });
             }
-        }, label("confirmDelete", batch.size()), Component.literal(batch.getFirst().name())));
+        }));
     }
 
     @Override
