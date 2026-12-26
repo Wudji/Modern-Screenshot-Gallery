@@ -27,7 +27,7 @@ public final class GalleryAccess {
         if (!title && !(screen instanceof PauseScreen pause && pause.showsPauseMenu())) {
             return;
         }
-        if (GalleryConfig.get().showButton(title)) {
+        if ((title ? GalleryConfig.TITLE : GalleryConfig.PAUSE).get()) {
             add.accept(Button.builder(Component.literal("▣"), button -> open(screen))
                     .bounds(6, 6, 20, 20).tooltip(Tooltip.create(PhotoScreen.label("name"))).build());
         }

@@ -39,7 +39,16 @@ tasks.withType<JavaCompile>().configureEach {
     options.release.set(javaVersion)
 }
 
+repositories {
+    maven("https://raw.githubusercontent.com/Fuzss/modresources/main/maven/") {
+        content { includeGroup("fuzs.forgeconfigapiport") }
+    }
+    maven("https://maven.terraformersmc.com/releases/") { content { includeGroup("com.terraformersmc") } }
+}
+
 dependencies {
+    implementation("fuzs.forgeconfigapiport:forgeconfigapiport-fabric:26.4.1")
+    compileOnly("com.terraformersmc:modmenu:22.0.0-rc.3") { isTransitive = false }
     minecraft("com.mojang:minecraft:$minecraftVersion")
     implementation("net.fabricmc:fabric-loader:$fabricLoaderVersion")
     implementation("net.fabricmc.fabric-api:fabric-api:$fabricApiVersion")

@@ -56,7 +56,14 @@ neoForge {
     }
 }
 
+repositories {
+    maven("https://raw.githubusercontent.com/Fuzss/modresources/main/maven/") {
+        content { includeGroup("fuzs.forgeconfigapiport") }
+    }
+}
+
 dependencies {
+    implementation("fuzs.forgeconfigapiport:forgeconfigapiport-neoforge:26.4.1")
     testRuntimeOnly("com.google.code.gson:gson:2.13.2")
     testRuntimeOnly("org.slf4j:slf4j-api:2.0.17")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")

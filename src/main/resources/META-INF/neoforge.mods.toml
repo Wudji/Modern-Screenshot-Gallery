@@ -27,3 +27,10 @@ type = "required"
 versionRange = "${minecraft_range}"
 ordering = "NONE"
 side = "CLIENT"
+
+[[dependencies.${mod_id}]]
+modId = "forgeconfigapiport"
+type = "required"
+versionRange = "[26.4.1,)"
+ordering = "AFTER"
+side = "CLIENT"

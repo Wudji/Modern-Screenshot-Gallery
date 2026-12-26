@@ -7,7 +7,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import top.wudji.modernscreenshotgallery.client.config.GalleryConfig;
 import top.wudji.modernscreenshotgallery.library.Images;
 import top.wudji.modernscreenshotgallery.library.Photo;
 
@@ -71,9 +70,8 @@ public final class PreviewScreen extends PhotoScreen {
         int left = (width - 4 * step) / 2;
         int y = height - 24;
         button(left, y, step - 2, label("info"), () -> info = !info);
-        var config = GalleryConfig.get();
-        button(left + step, y, step - 2, label(config.favorite(photo().name()) ? "unfavorite" : "favorite"), () -> {
-            config.toggle(photo().name());
+        button(left + step, y, step - 2, label(Favorites.contains(photo().name()) ? "unfavorite" : "favorite"), () -> {
+            Favorites.toggle(photo().name());
             rebuildWidgets();
         });
         button(left + 2 * step, y, step - 2, label("rename"), () -> {
@@ -88,7 +86,7 @@ public final class PreviewScreen extends PhotoScreen {
         Photo current = photo();
         String title = newName;
         background(() -> current.rename(title), target -> {
-            GalleryConfig.get().replaced(current.name(), target.getFileName().toString());
+            Favorites.replaced(current.name(), target.getFileName().toString());
             onClose();
         });
     }
@@ -99,7 +97,7 @@ public final class PreviewScreen extends PhotoScreen {
             minecraft.gui.setScreen(this);
             if (yes) {
                 background(() -> Files.deleteIfExists(current.path()), deleted -> {
-                    GalleryConfig.get().replaced(current.name(), null);
+                    Favorites.replaced(current.name(), null);
                     onClose();
                 });
             }

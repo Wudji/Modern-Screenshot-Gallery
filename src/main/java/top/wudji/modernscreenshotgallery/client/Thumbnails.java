@@ -22,7 +22,7 @@ final class Thumbnails implements AutoCloseable {
     private boolean closed;
 
     void beginFrame(int visible) {
-        int limit = Math.max(visible, GalleryConfig.get().textureLimit());
+        int limit = Math.max(visible, GalleryConfig.LIMIT.get());
         while (textures.size() > limit - Math.min(ready.size(), 3)) {
             textures.pollFirstEntry().getValue().close();
         }

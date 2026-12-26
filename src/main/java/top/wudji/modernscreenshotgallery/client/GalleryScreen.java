@@ -22,7 +22,6 @@ public final class GalleryScreen extends PhotoScreen {
     private static final int TOP = 30;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm");
     private static final String[] SORTS = {"latest", "oldest", "alphabetical", "favorites"};
-    private final GalleryConfig config = GalleryConfig.get();
     private final Set<Photo> selected = new HashSet<>();
     private List<Photo> photos = List.of();
     private List<Photo> matches = List.of();
@@ -33,6 +32,7 @@ public final class GalleryScreen extends PhotoScreen {
     private int sort;
     private int scroll;
     private int generation;
+    private int columns;
     private int cellWidth;
     private int rowHeight;
 
@@ -95,7 +95,8 @@ public final class GalleryScreen extends PhotoScreen {
             button(186, height - 25, 54, label("export"), this::exportSelected).active = !selected.isEmpty();
         }
         button(width - 76, height - 25, 70, CommonComponents.GUI_DONE, this::onClose);
-        cellWidth = (width - 16) / config.columns();
+        columns = GalleryConfig.COLUMNS.get();
+        cellWidth = (width - 16) / columns;
         rowHeight = (cellWidth - 6) * 9 / 16 + 26;
         scroll = Math.min(scroll, maxScroll());
     }
@@ -108,7 +109,7 @@ public final class GalleryScreen extends PhotoScreen {
         } else if (sort == 2) {
             order = Comparator.comparing(Photo::name, String.CASE_INSENSITIVE_ORDER);
         }
-        matches = photos.stream().filter(photo -> sort != 3 || config.favorite(photo.name()))
+        matches = photos.stream().filter(photo -> sort != 3 || Favorites.contains(photo.name()))
                 .filter(photo -> term.isEmpty() || (photo.name() + " " + photo.info().describe())
                         .toLowerCase(Locale.ROOT).contains(term))
                 .sorted(order.thenComparing(Photo::name)).toList();
@@ -117,14 +118,14 @@ public final class GalleryScreen extends PhotoScreen {
     }
 
     private int maxScroll() {
-        return Math.max(0, Math.ceilDiv(matches.size(), config.columns()) * rowHeight - (height - TOP * 2));
+        return Math.max(0, Math.ceilDiv(matches.size(), columns) * rowHeight - (height - TOP * 2));
     }
 
     private void resizeGrid(int delta) {
-        int first = scroll / rowHeight * config.columns();
-        config.columns(config.columns() + delta);
+        int first = scroll / rowHeight * columns;
+        GalleryConfig.set(GalleryConfig.COLUMNS, Math.clamp(columns + delta, 2, 8));
         rebuildWidgets();
-        scroll = Math.min(maxScroll(), first / config.columns() * rowHeight);
+        scroll = Math.min(maxScroll(), first / columns * rowHeight);
     }
 
     @Override
@@ -141,7 +142,7 @@ public final class GalleryScreen extends PhotoScreen {
     public void extractRenderState(GuiGraphicsExtractor graphics) {
         int bottom = height - TOP;
         graphics.fill(5, TOP - 2, width - 5, bottom + 2, 0xba050507);
-        graphics.centeredText(font, String.valueOf(config.columns()), 36, height - 19, -1);
+        graphics.centeredText(font, String.valueOf(columns), 36, height - 19, -1);
         if (!selecting) {
             graphics.centeredText(font, label("count", matches.size()), (width + 50) / 2, height - 19, -1);
         } else if (width > 355) {
@@ -150,7 +151,6 @@ public final class GalleryScreen extends PhotoScreen {
         if (matches.isEmpty()) {
             graphics.centeredText(font, label(loading ? "loading" : "empty"), width / 2, height / 2, -1);
         }
-        int columns = config.columns();
         int rows = Math.ceilDiv(bottom - TOP + scroll % rowHeight, rowHeight);
         thumbnails.beginFrame(rows * columns);
         graphics.enableScissor(5, TOP, width - 5, bottom);
@@ -185,9 +185,9 @@ public final class GalleryScreen extends PhotoScreen {
         if (hover || selected.contains(photo)) {
             graphics.outline(x + 1, y + 1, cellWidth - 2, h + 4, selected.contains(photo) ? 0xffffce50 : -1);
         }
-        if (hover || config.favorite(photo.name())) {
+        if (hover || Favorites.contains(photo.name())) {
             graphics.fill(x + cellWidth - 16, y + 3, x + cellWidth - 3, y + 16, 0x99000000);
-            graphics.centeredText(font, config.favorite(photo.name()) ? "★" : "☆", x + cellWidth - 10, y + 6, 0xffffd559);
+            graphics.centeredText(font, Favorites.contains(photo.name()) ? "★" : "☆", x + cellWidth - 10, y + 6, 0xffffd559);
         }
         graphics.centeredText(font, font.plainSubstrByWidth(photo.name(), cellWidth - 5), center, y + h + 6, -1);
         String date = DATE.format(photo.taken());
@@ -203,10 +203,10 @@ public final class GalleryScreen extends PhotoScreen {
     public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
         int x = (int) event.x() - 8;
         int y = (int) event.y() - TOP + scroll;
-        if (x < 0 || x >= cellWidth * config.columns() || event.y() < TOP || event.y() >= height - TOP) {
+        if (x < 0 || x >= cellWidth * columns || event.y() < TOP || event.y() >= height - TOP) {
             return super.mouseClicked(event, twice);
         }
-        int index = y / rowHeight * config.columns() + x / cellWidth;
+        int index = y / rowHeight * columns + x / cellWidth;
         if (index >= matches.size()) {
             return false;
         }
@@ -217,7 +217,7 @@ public final class GalleryScreen extends PhotoScreen {
             }
             rebuildWidgets();
         } else if (x % cellWidth >= cellWidth - 17 && y % rowHeight < 18) {
-            config.toggle(photo.name());
+            Favorites.toggle(photo.name());
             filter();
         } else {
             minecraft.gui.setScreen(new PreviewScreen(this, matches, index, event.isRightMouse()));
@@ -236,7 +236,7 @@ public final class GalleryScreen extends PhotoScreen {
                     }
                     return batch;
                 }, deleted -> {
-                    deleted.forEach(photo -> config.replaced(photo.name(), null));
+                    deleted.forEach(photo -> Favorites.replaced(photo.name(), null));
                     refresh();
                 });
             }
