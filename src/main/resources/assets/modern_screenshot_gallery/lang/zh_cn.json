@@ -25,7 +25,6 @@
   "modern_screenshot_gallery.reset": "重置",
   "modern_screenshot_gallery.save": "保存",
   "modern_screenshot_gallery.copy": "复制",
-  "modern_screenshot_gallery.copied": "已复制到剪贴板",
   "modern_screenshot_gallery.preview": "预览",
   "modern_screenshot_gallery.missing": "截图已不可用",
   "modern_screenshot_gallery.settings": "设置",
@@ -121,5 +120,6 @@
   "modern_screenshot_gallery.makeDefault": "设为默认",
   "modern_screenshot_gallery.restore": "恢复默认",
   "modern_screenshot_gallery.editText": "点击修改文字",
-  "modern_screenshot_gallery.auto_world": "自动存档/服务器"
+  "modern_screenshot_gallery.auto_world": "自动存档/服务器",
+  "modern_screenshot_gallery.imageCopied": "图片已复制到剪贴板"
 }

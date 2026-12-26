@@ -5,6 +5,9 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import org.lwjgl.sdl.SDLProperties;
+import org.lwjgl.sdl.SDLVideo;
+import org.lwjgl.system.Platform;
 import top.wudji.modernscreenshotgallery.clipboard.ImageClipboard;
 
 import java.awt.image.BufferedImage;
@@ -69,10 +72,16 @@ public abstract class PhotoScreen extends Screen {
     }
 
     protected void copy(Callable<BufferedImage> render) {
+        long owner = 0;
+        if (Platform.get() == Platform.WINDOWS) {
+            int properties = SDLVideo.SDL_GetWindowProperties(minecraft.getWindow().handle());
+            owner = SDLProperties.SDL_GetPointerProperty(properties, SDLVideo.SDL_PROP_WINDOW_WIN32_HWND_POINTER, 0);
+        }
+        long windowHandle = owner;
         notice(label("loading"));
         background(() -> {
-            ImageClipboard.copy(render.call());
-            return label("copied");
+            ImageClipboard.copy(render.call(), windowHandle);
+            return label("imageCopied");
         }, this::notice);
     }
 

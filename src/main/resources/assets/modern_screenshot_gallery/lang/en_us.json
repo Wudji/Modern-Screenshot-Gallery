@@ -25,7 +25,6 @@
   "modern_screenshot_gallery.reset": "Reset",
   "modern_screenshot_gallery.save": "Save",
   "modern_screenshot_gallery.copy": "Copy",
-  "modern_screenshot_gallery.copied": "Copied to clipboard",
   "modern_screenshot_gallery.preview": "Preview",
   "modern_screenshot_gallery.missing": "Screenshot no longer available",
   "modern_screenshot_gallery.settings": "Options",
@@ -121,5 +120,6 @@
   "modern_screenshot_gallery.makeDefault": "Set default",
   "modern_screenshot_gallery.restore": "Use default",
   "modern_screenshot_gallery.editText": "Click to change text",
-  "modern_screenshot_gallery.auto_world": "Auto world"
+  "modern_screenshot_gallery.auto_world": "Auto world",
+  "modern_screenshot_gallery.imageCopied": "Image copied to clipboard"
 }
