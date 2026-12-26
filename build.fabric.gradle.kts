@@ -18,6 +18,9 @@ val minecraftVersion = property("deps.minecraft") as String
 val minecraftRange = property("deps.minecraft_range") as String
 val fabricLoaderVersion = property("deps.fabric_loader") as String
 val fabricApiVersion = property("deps.fabric_api") as String
+val fcapVersion = property("deps.fcap") as String
+val fcapRange = property("deps.fcap_range") as String
+val modmenuVersion = property("deps.modmenu") as String
 val javaVersion = (property("java.version") as String).toInt()
 
 group = modGroup
@@ -47,8 +50,8 @@ repositories {
 }
 
 dependencies {
-    implementation("fuzs.forgeconfigapiport:forgeconfigapiport-fabric:26.4.1")
-    compileOnly("com.terraformersmc:modmenu:22.0.0-rc.3") { isTransitive = false }
+    implementation("fuzs.forgeconfigapiport:forgeconfigapiport-fabric:$fcapVersion")
+    compileOnly("com.terraformersmc:modmenu:$modmenuVersion") { isTransitive = false }
     minecraft("com.mojang:minecraft:$minecraftVersion")
     implementation("net.fabricmc:fabric-loader:$fabricLoaderVersion")
     implementation("net.fabricmc.fabric-api:fabric-api:$fabricApiVersion")
@@ -69,7 +72,7 @@ loom {
 }
 
 tasks.processResources {
-    exclude("META-INF/neoforge.mods.toml")
+    exclude("META-INF/neoforge.mods.toml", "META-INF/mods.toml")
 
     val props = mapOf(
         "mod_id" to modId,
@@ -80,7 +83,9 @@ tasks.processResources {
         "mod_authors" to modAuthors,
         "minecraft_range" to minecraftRange,
         "fabric_loader" to fabricLoaderVersion,
-        "java_version" to javaVersion.toString()
+        "fcap_range" to fcapRange,
+        "java_version" to javaVersion.toString(),
+        "mixin_refmap" to ""
     )
 
     inputs.properties(props)

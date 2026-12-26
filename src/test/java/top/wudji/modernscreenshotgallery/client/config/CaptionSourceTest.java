@@ -41,7 +41,7 @@ class CaptionSourceTest {
             assertEquals("plains", edited.caption());
             var areas = edited.apply(image, photo, null, font).areas();
             assertEquals(1, areas.size());
-            assertEquals(Watermark.Slot.CAPTION, areas.getFirst().slot());
+            assertEquals(Watermark.Slot.CAPTION, areas.get(0).slot());
         }
     }
 }

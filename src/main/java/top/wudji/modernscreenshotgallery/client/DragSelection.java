@@ -1,5 +1,6 @@
 package top.wudji.modernscreenshotgallery.client;
 
+import top.wudji.modernscreenshotgallery.library.Maths;
 import top.wudji.modernscreenshotgallery.library.Photo;
 
 import java.util.BitSet;
@@ -25,7 +26,7 @@ final class DragSelection {
     }
 
     boolean extendTo(int index) {
-        index = Math.clamp(index, 0, photos.size() - 1);
+        index = Maths.clamp(index, 0, photos.size() - 1);
         int step = Integer.compare(index, end);
         while (end != index) {
             int next = end + step;
@@ -52,7 +53,7 @@ final class DragSelection {
             scrollRemainder = 0;
             return 0;
         }
-        int distance = Math.clamp(y, 0, viewportHeight) - Math.clamp(y, edge, viewportHeight - edge);
+        int distance = Maths.clamp(y, 0, viewportHeight) - Maths.clamp(y, edge, viewportHeight - edge);
         if (distance == 0) {
             scrollRemainder = 0;
             return 0;
@@ -60,7 +61,7 @@ final class DragSelection {
         if (distance * scrollRemainder < 0) {
             scrollRemainder = 0;
         }
-        double speed = Math.clamp(viewportHeight, 180, 540) * (double) distance / edge;
+        double speed = Maths.clamp(viewportHeight, 180, 540) * (double) distance / edge;
         scrollRemainder += speed * Math.min(elapsedNanos, 50_000_000L) / 1_000_000_000;
         int pixels = (int) scrollRemainder;
         scrollRemainder -= pixels;

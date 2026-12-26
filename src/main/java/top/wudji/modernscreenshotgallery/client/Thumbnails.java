@@ -24,7 +24,9 @@ final class Thumbnails implements AutoCloseable {
     void beginFrame() {
         int limit = GalleryConfig.LIMIT.get();
         while (textures.size() > limit - Math.min(ready.size(), 3)) {
-            textures.pollFirstEntry().getValue().close();
+            var oldest = textures.entrySet().iterator();
+            oldest.next().getValue().close();
+            oldest.remove();
         }
         var iterator = ready.entrySet().iterator();
         for (int i = 0; i < 3 && iterator.hasNext(); i++) {

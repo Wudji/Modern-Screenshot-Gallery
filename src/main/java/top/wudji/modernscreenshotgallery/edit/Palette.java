@@ -1,5 +1,7 @@
 package top.wudji.modernscreenshotgallery.edit;
 
+import top.wudji.modernscreenshotgallery.library.Maths;
+
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 
@@ -13,8 +15,8 @@ public record Palette(Color background, Color text) {
         int main = 0;
         int vivid = 0;
         double best = 0;
-        for (int y = 0; y < image.getHeight(); y += Math.ceilDiv(image.getHeight(), 72)) {
-            for (int x = 0; x < image.getWidth(); x += Math.ceilDiv(image.getWidth(), 128)) {
+        for (int y = 0; y < image.getHeight(); y += Maths.ceilDiv(image.getHeight(), 72)) {
+            for (int x = 0; x < image.getWidth(); x += Maths.ceilDiv(image.getWidth(), 128)) {
                 int rgb = image.getRGB(x, y);
                 int r = rgb >> 20 & 15;
                 int g = rgb >> 12 & 15;
@@ -38,7 +40,7 @@ public record Palette(Color background, Color text) {
             case BLACK -> Color.BLACK;
             case AMBIENT_LIGHT -> Color.getHSBColor(hsb[0], hsb[1] * .16f, .98f);
             case AMBIENT_DARK -> Color.getHSBColor(hsb[0], hsb[1] * .65f, .18f);
-            case RICH -> Color.getHSBColor(hsb[0], hsb[1], Math.clamp(hsb[2], .28f, .85f));
+            case RICH -> Color.getHSBColor(hsb[0], hsb[1], Maths.clamp(hsb[2], .28f, .85f));
             case ACCENT -> best == 0 ? Color.getHSBColor(hsb[0], hsb[1], hsb[2])
                     : new Color((vivid >> 8) * 17, (vivid >> 4 & 15) * 17, (vivid & 15) * 17);
         };

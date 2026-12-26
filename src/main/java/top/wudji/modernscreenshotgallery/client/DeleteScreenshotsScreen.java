@@ -1,44 +1,83 @@
 package top.wudji.modernscreenshotgallery.client;
 
 import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
-import net.minecraft.client.gui.components.MultiLineTextWidget;
-import net.minecraft.client.gui.components.ScrollableLayout;
-import net.minecraft.client.gui.layouts.LayoutElement;
-import net.minecraft.client.gui.layouts.LinearLayout;
-import net.minecraft.client.gui.screens.ConfirmScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import top.wudji.modernscreenshotgallery.library.Maths;
 import top.wudji.modernscreenshotgallery.library.Photo;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
-final class DeleteScreenshotsScreen extends ConfirmScreen {
-    private final LinearLayout rows = LinearLayout.vertical().spacing(3);
-    private final ScrollableLayout files = new ScrollableLayout(minecraft, rows, 0);
+final class DeleteScreenshotsScreen extends PhotoScreen {
+    private static final int TOP = 42;
+    private static final int BOTTOM = 42;
+    private final List<Photo> batch;
+    private final BooleanConsumer callback;
+    private int scroll;
 
-    DeleteScreenshotsScreen(List<Photo> batch, BooleanConsumer callback) {
-        super(callback, PhotoScreen.label("confirmDelete", batch.size()),
-                Component.literal(batch.stream().map(Photo::name).collect(Collectors.joining("\n"))));
-        rows.defaultCellSetting().alignHorizontallyCenter();
+    DeleteScreenshotsScreen(Screen parent, List<Photo> batch, BooleanConsumer callback) {
+        super(parent, "name");
+        this.batch = batch;
+        this.callback = callback;
+    }
+
+    @Override
+    protected void init() {
+        int y = height - 28;
+        button(width / 2 - 155, y, 150, CommonComponents.GUI_YES, () -> callback.accept(true));
+        button(width / 2 + 5, y, 150, CommonComponents.GUI_NO, () -> callback.accept(false));
+        scroll = Maths.clamp(scroll, 0, maxScroll());
+    }
+
+    private int maxScroll() {
+        return Math.max(0, batch.size() * (font.lineHeight + 3) - Math.max(font.lineHeight, height - TOP - BOTTOM));
+    }
+
+    //? if >=1.21 {
+    @Override
+    public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        return scrolled(dy);
+    }
+    //?} else {
+    /*@Override
+    public boolean mouseScrolled(double x, double y, double dy) {
+        return scrolled(dy);
+    }
+    *///?}
+
+    private boolean scrolled(double dy) {
+        scroll = Maths.clamp(scroll - (int) (dy * 18), 0, maxScroll());
+        return true;
+    }
+
+    @Override
+    protected void renderScreen(CompatGui gui) {
+        gui.fill(0, 0, width, height, 0xcc000000);
+        gui.centeredText(font, label("confirmDelete", batch.size()), width / 2, 18, -1);
+        int bottom = height - BOTTOM;
+        gui.enableScissor(16, TOP, width - 16, bottom);
+        int step = font.lineHeight + 3;
+        int y = TOP - scroll;
         for (Photo photo : batch) {
-            rows.addChild(new MultiLineTextWidget(Component.literal(photo.name()), font).setCentered(true));
-        }
-    }
-
-    @Override
-    protected LayoutElement addMessage() {
-        return files;
-    }
-
-    @Override
-    protected void repositionElements() {
-        rows.visitWidgets(widget -> {
-            if (widget instanceof MultiLineTextWidget name) {
-                name.setMaxWidth(width - 50);
+            if (y + step >= TOP && y <= bottom) {
+                gui.centeredText(font, Component.literal(font.plainSubstrByWidth(photo.name(), width - 48)),
+                        width / 2, y, 0xffe0e0e0);
             }
-        });
-        rows.arrangeElements();
-        files.setMaxHeight(Math.max(font.lineHeight, height - 90));
-        super.repositionElements();
+            y += step;
+        }
+        gui.disableScissor();
+        if (maxScroll() > 0) {
+            int track = bottom - TOP;
+            int size = Math.max(8, track * track / (maxScroll() + track));
+            int barY = TOP + (int) ((long) scroll * (track - size) / maxScroll());
+            gui.fill(width - 12, barY, width - 10, barY + size, 0xffbbbbbb);
+        }
+        renderWidgets(gui);
+    }
+
+    @Override
+    public void onClose() {
+        callback.accept(false);
     }
 }

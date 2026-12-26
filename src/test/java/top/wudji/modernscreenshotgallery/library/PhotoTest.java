@@ -26,7 +26,7 @@ class PhotoTest {
         assertEquals(info, PngMetadata.read(path));
         assertThrows(IOException.class, () -> PngMetadata.append(path, info));
         assertEquals(image.getRGB(8, 9), ImageIO.read(path.toFile()).getRGB(8, 9));
-        Photo photo = Photo.scan(folder).getFirst();
+        Photo photo = Photo.scan(folder).get(0);
         assertEquals(14, photo.taken().getHour());
         assertEquals(360, Images.read(photo.path(), 360).getWidth());
         assertEquals(203, Images.read(photo.path(), 360).getHeight());

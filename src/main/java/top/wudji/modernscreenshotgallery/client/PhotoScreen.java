@@ -1,13 +1,19 @@
 package top.wudji.modernscreenshotgallery.client;
 
+import net.minecraft.client.Minecraft;
+//? if >=26.1 {
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+//?} else {
+/*import net.minecraft.client.gui.GuiGraphics;
+*///?}
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+//? if >=1.21.11 {
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+//?}
 import net.minecraft.network.chat.Component;
-import org.lwjgl.sdl.SDLProperties;
-import org.lwjgl.sdl.SDLVideo;
-import org.lwjgl.system.Platform;
 import top.wudji.modernscreenshotgallery.clipboard.ImageClipboard;
 
 import java.awt.image.BufferedImage;
@@ -15,23 +21,36 @@ import java.nio.file.Path;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 import static top.wudji.modernscreenshotgallery.ModernScreenshotGallery.LOGGER;
 import static top.wudji.modernscreenshotgallery.ModernScreenshotGallery.MOD_ID;
 
 public abstract class PhotoScreen extends Screen {
-    protected static final ExecutorService WORKERS = Executors.newFixedThreadPool(2,
-            Thread.ofPlatform().daemon().name("Gallery-", 1).factory());
+    private static final AtomicInteger WORKER_IDS = new AtomicInteger(1);
+    protected static final ExecutorService WORKERS = Executors.newFixedThreadPool(2, task -> {
+        Thread thread = new Thread(task, "Gallery-" + WORKER_IDS.getAndIncrement());
+        thread.setDaemon(true);
+        return thread;
+    });
+    protected final Minecraft client;
     protected final Screen parent;
     protected final Path folder;
     private Component notice;
     private long expires;
+    //? if <1.21.11 {
+    /*private long lastClickAt;
+    private double lastClickX;
+    private double lastClickY;
+    private int lastClickButton = -1;
+    *///?}
 
     protected PhotoScreen(Screen parent, String key) {
         super(label(key));
+        this.client = Minecraft.getInstance();
         this.parent = parent;
-        folder = minecraft.gameDirectory.toPath().resolve("screenshots");
+        folder = client.gameDirectory.toPath().resolve("screenshots");
     }
 
     public static Component label(String key, Object... values) {
@@ -55,15 +74,15 @@ public abstract class PhotoScreen extends Screen {
         WORKERS.execute(() -> {
             try {
                 T result = work.call();
-                minecraft.execute(() -> {
-                    if (minecraft.gui.screen() == this) {
+                client.execute(() -> {
+                    if (McCompat.currentScreen(client) == this) {
                         complete.accept(result);
                     }
                 });
             } catch (Exception error) {
                 LOGGER.warn("Gallery operation failed", error);
-                minecraft.execute(() -> {
-                    if (minecraft.gui.screen() == this) {
+                client.execute(() -> {
+                    if (McCompat.currentScreen(client) == this) {
                         failure(error);
                     }
                 });
@@ -72,12 +91,7 @@ public abstract class PhotoScreen extends Screen {
     }
 
     protected void copy(Callable<BufferedImage> render) {
-        long owner = 0;
-        if (Platform.get() == Platform.WINDOWS) {
-            int properties = SDLVideo.SDL_GetWindowProperties(minecraft.getWindow().handle());
-            owner = SDLProperties.SDL_GetPointerProperty(properties, SDLVideo.SDL_PROP_WINDOW_WIN32_HWND_POINTER, 0);
-        }
-        long windowHandle = owner;
+        long windowHandle = McCompat.win32Handle(client);
         notice(label("loading"));
         background(() -> {
             ImageClipboard.copy(render.call(), windowHandle);
@@ -99,19 +113,141 @@ public abstract class PhotoScreen extends Screen {
         expires = System.currentTimeMillis() + 4000;
     }
 
-    @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
-        super.extractRenderState(graphics);
+    protected void renderScreen(CompatGui gui) {
+        renderWidgets(gui);
+    }
+
+    protected final void renderWidgets(CompatGui gui) {
+        //? if >=26.4 {
+        super.extractRenderState(gui.raw());
+        //?} else if >=26.1 {
+        /*super.extractRenderState(gui.raw(), gui.mouseX(), gui.mouseY(), 0f);
+        *///?} else {
+        /*super.render(gui.raw(), gui.mouseX(), gui.mouseY(), 0f);
+        *///?}
+    }
+
+    private void drawNotice(CompatGui gui) {
         if (notice != null && System.currentTimeMillis() < expires) {
             String line = font.plainSubstrByWidth(notice.getString(), width - 18);
             int half = font.width(line) / 2 + 5;
-            graphics.fill(width / 2 - half, 28, width / 2 + half, 45, 0xee111111);
-            graphics.centeredText(font, line, width / 2, 32, 0xffffdd77);
+            gui.fill(width / 2 - half, 28, width / 2 + half, 45, 0xee111111);
+            gui.centeredText(font, line, width / 2, 32, 0xffffdd77);
         }
     }
 
+    //? if >=26.4 {
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        CompatGui gui = new CompatGui(graphics, graphics.mouseX(), graphics.mouseY());
+        renderScreen(gui);
+        drawNotice(gui);
+    }
+    //?} else if >=26.1 {
+    /*@Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        CompatGui gui = new CompatGui(graphics, mouseX, mouseY);
+        renderScreen(gui);
+        drawNotice(gui);
+    }
+    *///?} else {
+    /*@Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        CompatGui gui = new CompatGui(graphics, mouseX, mouseY);
+        renderScreen(gui);
+        drawNotice(gui);
+    }
+    *///?}
+
+    protected boolean pointerDown(double x, double y, int button, boolean twice) {
+        return false;
+    }
+
+    protected boolean afterPointerDown(double x, double y, int button, boolean twice) {
+        return false;
+    }
+
+    protected boolean pointerDrag(double x, double y, int button, double dx, double dy) {
+        return false;
+    }
+
+    protected boolean pointerUp(double x, double y, int button) {
+        return false;
+    }
+
+    protected boolean keyDown(int key, int modifiers) {
+        return false;
+    }
+
+    protected boolean keyUp(int key, int modifiers) {
+        return false;
+    }
+
+    //? if >=1.21.11 {
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        return pointerDown(event.x(), event.y(), event.button(), twice)
+                || super.mouseClicked(event, twice)
+                || afterPointerDown(event.x(), event.y(), event.button(), twice);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        return pointerDrag(event.x(), event.y(), event.button(), dx, dy) || super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        return pointerUp(event.x(), event.y(), event.button()) || super.mouseReleased(event);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        return keyDown(event.input(), event.modifiers()) || super.keyPressed(event);
+    }
+
+    @Override
+    public boolean keyReleased(KeyEvent event) {
+        return keyUp(event.input(), event.modifiers()) || super.keyReleased(event);
+    }
+    //?} else {
+    /*@Override
+    public boolean mouseClicked(double x, double y, int button) {
+        long now = System.currentTimeMillis();
+        boolean twice = button == lastClickButton && now - lastClickAt <= 250
+                && Math.abs(x - lastClickX) < 4 && Math.abs(y - lastClickY) < 4;
+        lastClickAt = twice ? 0 : now;
+        lastClickX = x;
+        lastClickY = y;
+        lastClickButton = button;
+        return pointerDown(x, y, button, twice)
+                || super.mouseClicked(x, y, button)
+                || afterPointerDown(x, y, button, twice);
+    }
+
+    @Override
+    public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        return pointerDrag(x, y, button, dx, dy) || super.mouseDragged(x, y, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double x, double y, int button) {
+        return pointerUp(x, y, button) || super.mouseReleased(x, y, button);
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scancode, int modifiers) {
+        return keyDown(key, modifiers) || super.keyPressed(key, scancode, modifiers);
+    }
+
+    @Override
+    public boolean keyReleased(int key, int scancode, int modifiers) {
+        return keyUp(key, modifiers) || super.keyReleased(key, scancode, modifiers);
+    }
+    *///?}
+
     @Override
     public void onClose() {
-        minecraft.gui.setScreen(parent);
+        McCompat.setScreen(client, parent);
     }
 }

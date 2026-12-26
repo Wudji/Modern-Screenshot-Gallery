@@ -43,7 +43,7 @@ class WatermarkTest {
         assertEquals(3, result.areas().stream().map(Watermark.Area::slot).distinct().count());
         var signature = result.areas().get(1);
         assertTrue(signature.height() >= 16);
-        assertTrue(result.areas().getFirst().y() + result.areas().getFirst().height() <= signature.y());
+        assertTrue(result.areas().get(0).y() + result.areas().get(0).height() <= signature.y());
     }
 
     @Test

@@ -1,7 +1,7 @@
 package top.wudji.modernscreenshotgallery.client.capture;
 
-import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import top.wudji.modernscreenshotgallery.client.McCompat;
 import top.wudji.modernscreenshotgallery.client.config.GalleryConfig;
 import top.wudji.modernscreenshotgallery.library.CaptureInfo;
 
@@ -17,14 +17,13 @@ final class CaptureContext {
         String world = null;
         String coordinates = null;
         if (GalleryConfig.GRAPHICS.get()) {
-            graphics = SharedConstants.getCurrentVersion().name() + " · FOV " + client.options.fov().get()
+            graphics = McCompat.gameVersion() + " · FOV " + client.options.fov().get()
                     + " · " + client.options.renderDistance().get() + " chunks" + shader();
         }
         if (client.level != null && client.player != null) {
             var pos = client.player.blockPosition();
             if (GalleryConfig.BIOME.get()) {
-                biome = client.level.dimension().identifier().getPath() + " · " + client.level.getBiome(pos)
-                        .unwrapKey().map(key -> key.identifier().getPath()).orElse("?");
+                biome = McCompat.dimensionPath(client.level) + " · " + McCompat.biomePath(client.level, pos);
             }
             if (GalleryConfig.COORDS.get()) {
                 coordinates = pos.toShortString();

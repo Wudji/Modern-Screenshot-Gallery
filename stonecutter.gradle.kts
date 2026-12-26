@@ -6,7 +6,7 @@ stonecutter active "26.4.1-fabric" /* [SC] DO NOT EDIT */
 
 stonecutter parameters {
     val loader = node.metadata.project.substringAfterLast('-')
-    constants.match(loader, "fabric", "neoforge")
+    constants.match(loader, "fabric", "neoforge", "forge")
     constants["unobfuscated"] = eval(current.version, ">=26.1")
 }
 

@@ -31,6 +31,6 @@ side = "CLIENT"
 [[dependencies.${mod_id}]]
 modId = "forgeconfigapiport"
 type = "required"
-versionRange = "[26.4.1,)"
+versionRange = "${fcap_range}"
 ordering = "AFTER"
 side = "CLIENT"

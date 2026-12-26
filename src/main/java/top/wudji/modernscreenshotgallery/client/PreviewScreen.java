@@ -1,10 +1,8 @@
 package top.wudji.modernscreenshotgallery.client;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import top.wudji.modernscreenshotgallery.client.editor.EditorScreen;
@@ -162,7 +160,7 @@ public final class PreviewScreen extends PhotoScreen {
     }
 
     public void editPhoto() {
-        minecraft.gui.setScreen(new EditorScreen(this, photo()));
+        McCompat.setScreen(client, new EditorScreen(this, photo()));
     }
 
     public void copyPhoto() {
@@ -190,8 +188,8 @@ public final class PreviewScreen extends PhotoScreen {
 
     private void delete() {
         Photo current = photo();
-        minecraft.gui.setScreen(new ConfirmScreen(yes -> {
-            minecraft.gui.setScreen(this);
+        McCompat.setScreen(client, new ConfirmScreen(yes -> {
+            McCompat.setScreen(client, this);
             if (yes) {
                 background(() -> Files.deleteIfExists(current.path()), deleted -> {
                     Favorites.replaced(current.name(), null);
@@ -226,60 +224,60 @@ public final class PreviewScreen extends PhotoScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
+    protected void renderScreen(CompatGui gui) {
         long now = System.nanoTime();
         updatePreview(now);
         if (texture != null) {
             view.advance(now - lastFrame);
             lastFrame = now;
         }
-        graphics.fill(0, 0, width, height, 0xcc000000);
+        gui.fill(0, 0, width, height, 0xcc000000);
         if (!renaming) {
             long percent = view == null ? 100 : Math.round(view.scale() * 100);
             String caption = photo().name() + "  " + dimensions + "  " + percent + "%";
-            graphics.centeredText(font, font.plainSubstrByWidth(caption, width - 138), width / 2, 11, -1);
+            gui.centeredText(font, font.plainSubstrByWidth(caption, width - 138), width / 2, 11, -1);
         }
-        graphics.enableScissor(0, 29, width, height - 49);
-        drawImages(graphics, now);
+        gui.enableScissor(0, 29, width, height - 49);
+        drawImages(gui, now);
         if (waitingSince != 0 && now - waitingSince > 350_000_000L) {
             int active = (int) ((now - waitingSince) / 160_000_000L % 3);
             for (int i = 0; i < 3; i++) {
                 int x = width / 2 - 6 + i * 5;
-                graphics.fill(x, height - 57, x + 3, height - 54, i == active ? -1 : 0x80909090);
+                gui.fill(x, height - 57, x + 3, height - 54, i == active ? -1 : 0x80909090);
             }
         }
         if (info && details != null) {
             int w = Math.min(285, width - 30);
-            graphics.fill(8, 36, w + 20, 48 + font.wordWrapHeight(details, w), 0xd0101010);
-            graphics.textWithWordWrap(font, details, 14, 42, w, -1);
+            gui.fill(8, 36, w + 20, 48 + font.wordWrapHeight(details, w), 0xd0101010);
+            gui.wordWrap(font, details, 14, 42, w, -1);
         }
-        graphics.disableScissor();
-        super.extractRenderState(graphics);
+        gui.disableScissor();
+        renderWidgets(gui);
     }
 
-    private void drawImages(GuiGraphicsExtractor graphics, long now) {
+    private void drawImages(CompatGui gui, long now) {
         if (texture == null) {
             if (failed) {
-                graphics.centeredText(font, label("missing"), width / 2, height / 2 - 10, -1);
+                gui.centeredText(font, label("missing"), width / 2, height / 2 - 10, -1);
             }
             return;
         }
         double centerX = width / 2.0;
         double centerY = height / 2.0 - 10;
         if (previous == null) {
-            texture.drawPreview(graphics, view, centerX, centerY);
+            texture.drawPreview(gui, view, centerX, centerY);
             return;
         }
         double remaining = 1 - (double) (now - started) / SLIDE_DURATION;
         double offset = direction * remaining * remaining * remaining * width;
         int edge = (int) Math.round(direction > 0 ? offset : width + offset);
         // Clip both photos at their shared edge, including a zoomed outgoing photo.
-        graphics.enableScissor(direction > 0 ? 0 : edge, 29, direction > 0 ? edge : width, height - 49);
-        previous.drawPreview(graphics, previousView, centerX + offset - direction * width, centerY);
-        graphics.disableScissor();
-        graphics.enableScissor(direction > 0 ? edge : 0, 29, direction > 0 ? width : edge, height - 49);
-        texture.drawPreview(graphics, view, centerX + offset, centerY);
-        graphics.disableScissor();
+        gui.enableScissor(direction > 0 ? 0 : edge, 29, direction > 0 ? edge : width, height - 49);
+        previous.drawPreview(gui, previousView, centerX + offset - direction * width, centerY);
+        gui.disableScissor();
+        gui.enableScissor(direction > 0 ? edge : 0, 29, direction > 0 ? width : edge, height - 49);
+        texture.drawPreview(gui, view, centerX + offset, centerY);
+        gui.disableScissor();
     }
 
     private void releasePrevious() {
@@ -291,10 +289,7 @@ public final class PreviewScreen extends PhotoScreen {
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
-        if (super.mouseClicked(event, twice)) {
-            return true;
-        }
+    protected boolean afterPointerDown(double x, double y, int button, boolean twice) {
         if (twice) {
             reset();
         }
@@ -302,16 +297,27 @@ public final class PreviewScreen extends PhotoScreen {
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (!renaming && texture != null && event.isLeftMouse()) {
+    protected boolean pointerDrag(double x, double y, int button, double dx, double dy) {
+        if (!renaming && texture != null && button == 0) {
             view.drag(dx, dy);
             return true;
         }
-        return super.mouseDragged(event, dx, dy);
+        return false;
     }
 
+    //? if >=1.21 {
     @Override
     public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        return scrolled(x, y, dy);
+    }
+    //?} else {
+    /*@Override
+    public boolean mouseScrolled(double x, double y, double dy) {
+        return scrolled(x, y, dy);
+    }
+    *///?}
+
+    private boolean scrolled(double x, double y, double dy) {
         if (renaming || texture == null || dy == 0 || y < 29 || y >= height - 49) {
             return false;
         }
@@ -320,12 +326,12 @@ public final class PreviewScreen extends PhotoScreen {
     }
 
     @Override
-    public boolean keyPressed(KeyEvent event) {
-        if (!renaming && (event.isLeft() || event.isRight())) {
-            change(event.isLeft() ? -1 : 1);
+    protected boolean keyDown(int key, int modifiers) {
+        if (!renaming && (key == InputConstants.KEY_LEFT || key == InputConstants.KEY_RIGHT)) {
+            change(key == InputConstants.KEY_LEFT ? -1 : 1);
             return true;
         }
-        return super.keyPressed(event);
+        return false;
     }
 
     @Override

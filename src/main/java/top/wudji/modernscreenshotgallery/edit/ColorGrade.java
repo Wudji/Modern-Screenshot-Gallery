@@ -1,5 +1,7 @@
 package top.wudji.modernscreenshotgallery.edit;
 
+import top.wudji.modernscreenshotgallery.library.Maths;
+
 import java.awt.image.BufferedImage;
 import java.awt.image.ConvolveOp;
 import java.awt.image.DataBufferInt;
@@ -78,6 +80,6 @@ public final class ColorGrade {
     }
 
     private static int channel(float value) {
-        return Math.clamp(Math.round(value), 0, 255);
+        return Maths.clamp(Math.round(value), 0, 255);
     }
 }

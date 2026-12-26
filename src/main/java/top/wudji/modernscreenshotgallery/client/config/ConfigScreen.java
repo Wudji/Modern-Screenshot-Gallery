@@ -1,11 +1,12 @@
 package top.wudji.modernscreenshotgallery.client.config;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.common.ForgeConfigSpec;
+import top.wudji.modernscreenshotgallery.client.CompatGui;
+import top.wudji.modernscreenshotgallery.client.McCompat;
 import top.wudji.modernscreenshotgallery.client.PhotoScreen;
 import top.wudji.modernscreenshotgallery.edit.Palette;
 import top.wudji.modernscreenshotgallery.edit.Watermark;
@@ -93,15 +94,15 @@ public final class ConfigScreen extends PhotoScreen {
         Component text = Component.empty().append(label(name)).append("  ")
                 .append(value.get() ? CommonComponents.OPTION_ON : CommonComponents.OPTION_OFF);
         if (value == GalleryConfig.COORDS) {
-            text = text.copy().withColor(0xff6666);
+            text = McCompat.colored(text, 0xff6666);
         }
         option(row, text, () -> {
             if (!value.get() && (value == GalleryConfig.EMBED || value == GalleryConfig.COORDS)) {
-                minecraft.gui.setScreen(new ConfirmScreen(yes -> {
+                McCompat.setScreen(client, new ConfirmScreen(yes -> {
                     if (yes) {
                         GalleryConfig.set(value, true);
                     }
-                    minecraft.gui.setScreen(this);
+                    McCompat.setScreen(client, this);
                 }, label(name), label("metadataWarning")));
             } else {
                 GalleryConfig.set(value, !value.get());
@@ -111,8 +112,9 @@ public final class ConfigScreen extends PhotoScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
-        graphics.centeredText(font, title, width / 2, top - 45, -1);
-        super.extractRenderState(graphics);
+    protected void renderScreen(CompatGui gui) {
+        gui.fill(0, 0, width, height, 0x80000000);
+        gui.centeredText(font, title, width / 2, top - 45, -1);
+        renderWidgets(gui);
     }
 }

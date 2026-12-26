@@ -18,6 +18,8 @@ val minecraftVersion = property("deps.minecraft") as String
 val minecraftRange = property("deps.minecraft_range") as String
 val neoforgeVersion = property("deps.neoforge") as String
 val neoforgeRange = property("deps.neoforge_range") as String
+val fcapVersion = property("deps.fcap") as String
+val fcapRange = property("deps.fcap_range") as String
 val javaVersion = (property("java.version") as String).toInt()
 
 group = modGroup
@@ -63,7 +65,7 @@ repositories {
 }
 
 dependencies {
-    implementation("fuzs.forgeconfigapiport:forgeconfigapiport-neoforge:26.4.1")
+    implementation("fuzs.forgeconfigapiport:forgeconfigapiport-neoforge:$fcapVersion")
     testRuntimeOnly("com.google.code.gson:gson:2.13.2")
     testRuntimeOnly("org.slf4j:slf4j-api:2.0.17")
     testImplementation("org.joml:joml:1.10.9")
@@ -76,7 +78,7 @@ tasks.test {
 }
 
 tasks.processResources {
-    exclude("fabric.mod.json")
+    exclude("fabric.mod.json", "META-INF/mods.toml")
 
     val props = mapOf(
         "mod_id" to modId,
@@ -87,7 +89,9 @@ tasks.processResources {
         "mod_authors" to modAuthors,
         "minecraft_range" to minecraftRange,
         "neoforge_range" to neoforgeRange,
-        "java_version" to javaVersion.toString()
+        "fcap_range" to fcapRange,
+        "java_version" to javaVersion.toString(),
+        "mixin_refmap" to ""
     )
 
     inputs.properties(props)

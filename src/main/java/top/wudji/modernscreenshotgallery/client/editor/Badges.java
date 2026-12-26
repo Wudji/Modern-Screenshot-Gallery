@@ -2,7 +2,12 @@ package top.wudji.modernscreenshotgallery.client.editor;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.DefaultPlayerSkin;
+//? if >=1.21.11 {
 import net.minecraft.resources.Identifier;
+//?} else {
+/*import net.minecraft.resources.ResourceLocation;
+*///?}
+import top.wudji.modernscreenshotgallery.client.McCompat;
 import top.wudji.modernscreenshotgallery.edit.Watermark.Badge;
 
 import javax.imageio.ImageIO;
@@ -18,14 +23,28 @@ import static top.wudji.modernscreenshotgallery.ModernScreenshotGallery.LOGGER;
 public final class Badges {
     private static Path skinDirectory;
     private final EnumMap<Badge, BufferedImage> icons = new EnumMap<>(Badge.class);
+    //? if >=1.21.11 {
     private final CompletableFuture<Identifier> skin;
     private final Identifier fallback;
+    //?} else {
+    /*private final CompletableFuture<ResourceLocation> skin;
+    private final ResourceLocation fallback;
+    *///?}
 
     public Badges(Minecraft client) {
-        var profile = client.getGameProfile();
+        var profile = McCompat.gameProfile(client);
+        //? if >=1.21.11 {
         fallback = DefaultPlayerSkin.get(profile).body().texturePath();
         skin = client.getSkinManager().get(profile)
                 .thenApply(result -> result.map(player -> player.body().texturePath()).orElse(fallback));
+        //?} else if >=1.21 {
+        /*fallback = DefaultPlayerSkin.get(profile).texture();
+        skin = client.getSkinManager().getOrLoad(profile)
+                .thenApply(player -> player == null ? fallback : player.texture());
+        *///?} else {
+        /*fallback = DefaultPlayerSkin.getDefaultSkin(profile.getId());
+        skin = CompletableFuture.completedFuture(client.getSkinManager().getInsecureSkinLocation(profile));
+        *///?}
     }
 
     public static void setSkinDirectory(Path path) {
@@ -54,17 +73,21 @@ public final class Badges {
             case PLAYER_HEAD, NONE -> throw new IllegalArgumentException("Not an item badge: " + badge);
         };
         try {
-            return resource(Identifier.withDefaultNamespace("textures/" + path + ".png"));
+            return resource(McCompat.mcId("textures/" + path + ".png"));
         } catch (IOException error) {
             LOGGER.warn("Missing watermark icon {}", path, error);
             return null;
         }
     }
 
+    //? if >=1.21.11 {
     private static BufferedImage face(Identifier id) {
+    //?} else {
+    /*private static BufferedImage face(ResourceLocation id) {
+    *///?}
         try {
             BufferedImage image;
-            if (id.getPath().matches("skins/[a-f0-9]{40}")) {
+            if (skinDirectory != null && id.getPath().matches("skins/[a-f0-9]{40}")) {
                 String hash = id.getPath().substring(6);
                 image = ImageIO.read(skinDirectory.resolve(hash.substring(0, 2)).resolve(hash).toFile());
             } else {
@@ -85,13 +108,21 @@ public final class Badges {
         }
     }
 
+    //? if >=1.21.11 {
     private static BufferedImage resource(Identifier id) throws IOException {
+    //?} else {
+    /*private static BufferedImage resource(ResourceLocation id) throws IOException {
+    *///?}
         try (var stream = Minecraft.getInstance().getResourceManager().open(id)) {
             return ImageIO.read(new MemoryCacheImageInputStream(stream));
         }
     }
 
+    //? if >=1.21.11 {
     CompletableFuture<Identifier> skin() {
+    //?} else {
+    /*CompletableFuture<ResourceLocation> skin() {
+    *///?}
         return skin;
     }
 }

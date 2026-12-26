@@ -1,31 +1,29 @@
 package top.wudji.modernscreenshotgallery.client.editor;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractScrollArea;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.ScrollableLayout;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import top.wudji.modernscreenshotgallery.client.CompatGui;
+import top.wudji.modernscreenshotgallery.client.McCompat;
 import top.wudji.modernscreenshotgallery.client.PhotoScreen;
 import top.wudji.modernscreenshotgallery.client.PhotoTexture;
 import top.wudji.modernscreenshotgallery.client.config.CaptionSource;
 import top.wudji.modernscreenshotgallery.client.config.GalleryConfig;
+import top.wudji.modernscreenshotgallery.edit.CanvasEdit;
 import top.wudji.modernscreenshotgallery.edit.CanvasEdit.Point;
 import top.wudji.modernscreenshotgallery.edit.CanvasEdit.Tool;
-import top.wudji.modernscreenshotgallery.edit.CanvasEdit;
 import top.wudji.modernscreenshotgallery.edit.ColorGrade;
 import top.wudji.modernscreenshotgallery.edit.EditSession;
 import top.wudji.modernscreenshotgallery.edit.Palette;
-import top.wudji.modernscreenshotgallery.edit.Watermark.Slot;
 import top.wudji.modernscreenshotgallery.edit.Watermark;
+import top.wudji.modernscreenshotgallery.edit.Watermark.Slot;
 import top.wudji.modernscreenshotgallery.library.Images;
+import top.wudji.modernscreenshotgallery.library.Maths;
 import top.wudji.modernscreenshotgallery.library.Photo;
 
 import java.awt.image.BufferedImage;
@@ -40,14 +38,21 @@ public final class EditorScreen extends PhotoScreen {
         ANNOTATE, ADJUST, WATERMARK
     }
 
+    private static final int OPTION_TOP = 31;
+    private static final int OPTION_BOTTOM_MARGIN = 31;
+    private static final int SCROLLBAR_WIDTH = 6;
+    private static final int SCROLLBAR_GAP = 3;
     private static final String[] SLIDERS = {"exposure", "contrast", "highlights", "shadows", "saturation",
             "vibrance", "temperature", "tint", "vignette", "sharpen"};
     private static final int[] COLORS = {0xff4848, 0xff9b38, 0xffdf37, 0x58d876, 0x47cfff, 0xb377fa, 0xffffff, 0x121212};
     private Photo photo;
     private final EditSession session = new EditSession();
     private final WatermarkFonts fonts = new WatermarkFonts();
-    private final Badges badges = new Badges(minecraft);
+    private final Badges badges = new Badges(client);
     private final List<Point> points = new ArrayList<>();
+    private final List<AbstractWidget> scrollWidgets = new ArrayList<>();
+    private final List<Integer> scrollBaseY = new ArrayList<>();
+
     private record Source(BufferedImage image, PhotoTexture.Pixels pixels) {
     }
 
@@ -60,7 +65,8 @@ public final class EditorScreen extends PhotoScreen {
     private boolean rendering;
     private boolean comparing;
     private Tab tab = Tab.ANNOTATE;
-    private ScrollableLayout options;
+    private int optionScroll;
+    private int optionContentHeight;
     private int panel;
     private int span;
     private int brush = 4;
@@ -84,7 +90,7 @@ public final class EditorScreen extends PhotoScreen {
     public EditorScreen(Screen parent, Photo photo) {
         super(parent, "edit");
         this.photo = photo;
-        badges.skin().thenRunAsync(() -> dirty = true, minecraft);
+        badges.skin().thenRunAsync(() -> dirty = true, client);
     }
 
     @Override
@@ -102,10 +108,10 @@ public final class EditorScreen extends PhotoScreen {
         background(() -> {
             var image = Images.read(path, 1280);
             return new Source(image, PhotoTexture.Pixels.prepare(image));
-        }, source -> {
+        }, result -> {
             if (generation == request) {
-                proxy = source.image();
-                original = new PhotoTexture(source.pixels());
+                proxy = result.image();
+                original = new PhotoTexture(result.pixels());
                 dirty = true;
             }
         });
@@ -113,7 +119,9 @@ public final class EditorScreen extends PhotoScreen {
 
     @Override
     protected void init() {
-        span = Math.clamp(width / 3, 132, 196);
+        scrollWidgets.clear();
+        scrollBaseY.clear();
+        span = Maths.clamp(width / 3, 132, 196);
         panel = width - span - 6;
         if (editing != null) {
             textPopup();
@@ -125,7 +133,7 @@ public final class EditorScreen extends PhotoScreen {
         for (Tab choice : tabs) {
             button(start + choice.ordinal() * step, 4, step - 2, label(key(choice)), () -> {
                 tab = choice;
-                options = null;
+                optionScroll = 0;
                 cropping = false;
                 refresh();
             }).active = choice != tab;
@@ -137,70 +145,90 @@ public final class EditorScreen extends PhotoScreen {
         }
         int left = (width - 194) / 2;
         int y = height - 24;
-        addRenderableWidget(new EditorToolButton(left, y, "undo", label("undo"), () -> history(false)));
-        addRenderableWidget(new EditorToolButton(left + 26, y, "redo", label("redo"), () -> history(true)));
-        addRenderableWidget(new EditorToolButton(left + 52, y, "reset", label("reset"), () -> {
+        addRenderableWidget(EditorToolButton.create(left, y, "undo", label("undo"), () -> history(false)));
+        addRenderableWidget(EditorToolButton.create(left + 26, y, "redo", label("redo"), () -> history(true)));
+        addRenderableWidget(EditorToolButton.create(left + 52, y, "reset", label("reset"), () -> {
             session.reset();
             refresh();
         }));
-        addRenderableWidget(new EditorToolButton(left + 78, y, "compare", label("compare"), () -> comparing = true));
+        addRenderableWidget(EditorToolButton.create(left + 78, y, "compare", label("compare"), () -> comparing = true));
 
-        addRenderableWidget(new EditorToolButton(left + 111, y, "copy", label("copy"), () -> copy(export())));
-        addRenderableWidget(new EditorToolButton(left + 137, y, "save_as", label("saveAs"), this::save));
-        addRenderableWidget(new EditorToolButton(left + 170, y, "back", CommonComponents.GUI_BACK, this::onClose));
+        addRenderableWidget(EditorToolButton.create(left + 111, y, "copy", label("copy"), () -> copy(export())));
+        addRenderableWidget(EditorToolButton.create(left + 137, y, "save_as", label("saveAs"), this::save));
+        addRenderableWidget(EditorToolButton.create(left + 170, y, "back", CommonComponents.GUI_BACK, this::onClose));
+    }
+
+    private int optionHeight() {
+        return Math.max(24, height - OPTION_TOP - OPTION_BOTTOM_MARGIN);
+    }
+
+    private int maxOptionScroll() {
+        return Math.max(0, optionContentHeight - Math.max(23, (optionHeight() / 23) * 23));
+    }
+
+    private <T extends AbstractWidget> T addScrollWidget(T widget) {
+        scrollWidgets.add(widget);
+        scrollBaseY.add(widget.getY());
+        return addRenderableWidget(widget);
+    }
+
+    private void applyOptionScroll() {
+        optionScroll = Maths.clamp(optionScroll, 0, maxOptionScroll());
+        int bottom = OPTION_TOP + optionHeight();
+        for (int i = 0; i < scrollWidgets.size(); i++) {
+            AbstractWidget widget = scrollWidgets.get(i);
+            int y = scrollBaseY.get(i) - optionScroll;
+            widget.setY(y);
+            McCompat.setVisible(widget, y >= OPTION_TOP && y + widget.getHeight() <= bottom);
+        }
     }
 
     private void scrollingOptions() {
-        double offset = options == null ? 0 : options.getScrollAmount();
-        var rows = LinearLayout.vertical().spacing(3);
-        var scrollbar = AbstractScrollArea.defaultSettings(23);
-        int spacing = 3;
-        span -= scrollbar.scrollbarWidth() + spacing;
+        span -= SCROLLBAR_WIDTH + SCROLLBAR_GAP;
+        int y = OPTION_TOP;
         if (tab == Tab.ADJUST) {
-            adjustments(rows);
+            y = adjustments(y);
         } else {
-            watermark(rows);
+            y = watermark(y);
         }
-        options = new ScrollableLayout(minecraft, rows, height - 62, scrollbar, spacing,
-                ScrollableLayout.ReserveStrategy.RIGHT, null);
-        options.arrangeElements();
-        options.setPosition(panel, 31);
-        options.setScrollAmount(offset);
-        options.visitWidgets(this::addRenderableWidget);
+        optionContentHeight = Math.max(0, y - OPTION_TOP);
+        applyOptionScroll();
     }
 
-    private Button option(LinearLayout row, int width, Component text, Runnable action) {
-        return row.addChild(Button.builder(text, button -> action.run()).width(width).build());
+    private Button scrollOption(int x, int y, int w, Component text, Runnable action) {
+        return addScrollWidget(Button.builder(text, button -> action.run()).bounds(x, y, w, 20).build());
     }
 
-    private void adjustments(LinearLayout rows) {
+    private int adjustments(int y) {
         var preset = session.state().preset();
-        option(rows, span, label(key(preset)), () ->
+        scrollOption(panel, y, span, label(key(preset)), () ->
                 change(state -> state.preset(next(preset, ColorGrade.Preset.values()))));
+        y += 23;
         for (int i = 0; i < SLIDERS.length; i++) {
             int index = i;
-            rows.addChild(new AdjustmentSlider(0, 0, span, SLIDERS[index],
+            addScrollWidget(new AdjustmentSlider(panel, y, span, SLIDERS[index],
                     index < 8 ? -100 : 0, 100, 0, session.state().adjustment(index), value -> {
                 session.change(state -> state.adjust(index, value), activeSlider == index);
                 activeSlider = index;
                 dirty = true;
             }));
+            y += 23;
         }
         int half = (span - 2) / 2;
-        var first = rows.addChild(LinearLayout.horizontal().spacing(2));
-        option(first, half, label("rotate"), () -> transform(Tool.ROTATE));
-        option(first, span - half - 2, label("crop"), () -> {
+        scrollOption(panel, y, half, label("rotate"), () -> transform(Tool.ROTATE));
+        scrollOption(panel + half + 2, y, span - half - 2, label("crop"), () -> {
             cropping = true;
             notice(label("dragCrop"));
         });
-        var flips = rows.addChild(LinearLayout.horizontal().spacing(2));
-        option(flips, half, label("flip_x"), () -> transform(Tool.FLIP_X));
-        option(flips, span - half - 2, label("flip_y"), () -> transform(Tool.FLIP_Y));
-        var ratios = rows.addChild(LinearLayout.horizontal().spacing(2));
+        y += 23;
+        scrollOption(panel, y, half, label("flip_x"), () -> transform(Tool.FLIP_X));
+        scrollOption(panel + half + 2, y, span - half - 2, label("flip_y"), () -> transform(Tool.FLIP_Y));
+        y += 23;
         int third = (span - 4) / 3;
-        option(ratios, third, Component.literal("16:9"), () -> crop(16.0 / 9));
-        option(ratios, third, Component.literal("4:3"), () -> crop(4.0 / 3));
-        option(ratios, span - third * 2 - 4, Component.literal("1:1"), () -> crop(1));
+        scrollOption(panel, y, third, Component.literal("16:9"), () -> crop(16.0 / 9));
+        scrollOption(panel + third + 2, y, third, Component.literal("4:3"), () -> crop(4.0 / 3));
+        scrollOption(panel + (third + 2) * 2, y, span - third * 2 - 4, Component.literal("1:1"), () -> crop(1));
+        return y + 23;
     }
 
     private void transform(Tool operation) {
@@ -218,40 +246,47 @@ public final class EditorScreen extends PhotoScreen {
         change(state -> state.add(new CanvasEdit(Tool.CROP, selection, 0, 0, "")));
     }
 
-    private void watermark(LinearLayout rows) {
+    private int watermark(int y) {
         Watermark mark = session.state().mark();
-        option(rows, span, label(mark == null ? "enableMark" : "disableMark"), () -> {
+        scrollOption(panel, y, span, label(mark == null ? "enableMark" : "disableMark"), () -> {
             Watermark defaults = new Watermark(GalleryConfig.TEMPLATE.get(), GalleryConfig.PALETTE.get(),
                     GalleryConfig.BADGE.get(), CaptionSource.defaultText(Slot.HEADING, photo),
                     CaptionSource.defaultText(Slot.SIGNATURE, photo),
                     CaptionSource.defaultText(Slot.CAPTION, photo), 3);
-            options = null;
+            optionScroll = 0;
             change(state -> state.mark(mark == null ? defaults : null));
         }).active = metadataReady;
+        y += 23;
         if (mark == null) {
-            return;
+            return y;
         }
-        option(rows, span, label(key(mark.template())), () -> updateMark(0));
+        scrollOption(panel, y, span, label(key(mark.template())), () -> updateMark(0));
+        y += 23;
         boolean dateOnly = mark.template() == Watermark.Template.CCD;
-        option(rows, span, label(key(mark.mode())), () -> updateMark(1))
+        scrollOption(panel, y, span, label(key(mark.mode())), () -> updateMark(1))
                 .active = !dateOnly && mark.template() != Watermark.Template.FILM;
-        option(rows, span, label(key(mark.badge())), () -> updateMark(2)).active = !dateOnly;
-        var names = rows.addChild(LinearLayout.horizontal().spacing(2));
+        y += 23;
+        scrollOption(panel, y, span, label(key(mark.badge())), () -> updateMark(2)).active = !dateOnly;
+        y += 23;
         int half = (span - 2) / 2;
-        textButton(names, Slot.HEADING, half, mark).active = !dateOnly;
-        textButton(names, Slot.SIGNATURE, span - half - 2, mark).active = !dateOnly;
-        textButton(rows, Slot.CAPTION, span, mark);
+        textButton(panel, y, Slot.HEADING, half, mark).active = !dateOnly;
+        textButton(panel + half + 2, y, Slot.SIGNATURE, span - half - 2, mark).active = !dateOnly;
+        y += 23;
+        textButton(panel, y, Slot.CAPTION, span, mark);
+        y += 23;
         if (mark.template() == Watermark.Template.CORNER) {
-            option(rows, span, label("corner" + mark.corner()), () -> updateMark(3));
+            scrollOption(panel, y, span, label("corner" + mark.corner()), () -> updateMark(3));
+            y += 23;
         }
+        return y;
     }
 
-    private Button textButton(LinearLayout row, Slot slot, int width, Watermark mark) {
-        var button = Button.builder(label(key(slot)), clicked -> openText(slot, clicked.getX(), clicked.getY()))
-                .width(width).build();
+    private Button textButton(int x, int y, Slot slot, int w, Watermark mark) {
+        var button = Button.builder(label(key(slot)), clicked -> openText(slot, clicked.getX(), clicked.getY() + 20))
+                .bounds(x, y, w, 20).build();
         button.setTooltip(Tooltip.create(mark.value(slot).isBlank()
                 ? label("hidden") : Component.literal(mark.value(slot))));
-        return row.addChild(button);
+        return addScrollWidget(button);
     }
 
     private void openText(Slot slot, int x, int y) {
@@ -276,9 +311,9 @@ public final class EditorScreen extends PhotoScreen {
 
     private void textPopup() {
         var captured = CaptionSource.captured(photo);
-        popupHeight = 132 + 22 * Math.ceilDiv(captured.size(), 2);
-        popupX = Math.clamp(popupX, 6, width - 210);
-        popupY = Math.clamp(popupY, 6, height - popupHeight - 4);
+        popupHeight = 132 + 22 * Maths.ceilDiv(captured.size(), 2);
+        popupX = Maths.clamp(popupX, 6, width - 210);
+        popupY = Maths.clamp(popupY, 6, height - popupHeight - 4);
         int x = popupX + 4;
         int y = popupY + 19;
         presetButton(CaptionSource.PLAYER, x, y, 97);
@@ -309,13 +344,13 @@ public final class EditorScreen extends PhotoScreen {
         button(x + 138, y + 45, 58, CommonComponents.GUI_DONE, () -> applyText(false));
     }
 
-    private void presetButton(CaptionSource choice, int x, int y, int width) {
+    private void presetButton(CaptionSource choice, int x, int y, int w) {
         String value = choice.resolve(photo, "");
         Component name = label(key(choice));
         if (choice == CaptionSource.CAPTURED_COORDS) {
-            name = name.copy().withColor(0xff6666);
+            name = McCompat.colored(name, 0xff6666);
         }
-        var button = button(x, y, width, name, () -> {
+        var button = button(x, y, w, name, () -> {
             source = choice;
             custom = value;
             rebuildWidgets();
@@ -366,7 +401,8 @@ public final class EditorScreen extends PhotoScreen {
         }
         for (int i = 0; i < COLORS.length; i++) {
             int rgb = COLORS[i];
-            button(panel + i * span / 8, 76, span / 8, Component.literal(rgb == color ? "◆" : "■").withColor(rgb),
+            button(panel + i * span / 8, 76, span / 8,
+                    McCompat.colored(Component.literal(rgb == color ? "◆" : "■"), rgb),
                     () -> {
                         color = rgb;
                         rebuildWidgets();
@@ -432,13 +468,13 @@ public final class EditorScreen extends PhotoScreen {
         rendering = true;
         dirty = false;
         int request = generation;
-        var source = proxy;
+        var sourceImage = proxy;
         var state = session.state();
         boolean showMark = tab == Tab.WATERMARK;
         Photo current = photo;
         CanvasEdit stroke = points.isEmpty() || cropping ? null : stroke();
         background(() -> {
-            BufferedImage image = state.render(source);
+            BufferedImage image = state.render(sourceImage);
             var mark = state.mark();
             if (showMark && mark != null) {
                 var result = mark.apply(image, current, badges.get(mark.badge()), fonts.get());
@@ -466,41 +502,49 @@ public final class EditorScreen extends PhotoScreen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics) {
+    protected void renderScreen(CompatGui gui) {
         renderPreview();
-        graphics.fill(5, 28, panel - 6, height - 28, 0xc0000000);
-        graphics.fill(panel - 3, 28, width - 3, height - 28, 0x77000000);
+        gui.fill(5, 28, panel - 6, height - 28, 0xc0000000);
+        gui.fill(panel - 3, 28, width - 3, height - 28, 0x77000000);
         PhotoTexture image = comparing || preview == null ? original : preview;
         if (image != null) {
-            bounds = image.draw(graphics, panel / 2, height / 2, panel - 18, height - 62);
+            bounds = image.draw(gui, panel / 2, height / 2, panel - 18, height - 62);
             if (cropping && !points.isEmpty()) {
-                Point a = points.getFirst();
-                Point b = points.getLast();
-                graphics.outline(bounds.x() + (int) (Math.min(a.x(), b.x()) * bounds.width()),
+                Point a = points.get(0);
+                Point b = points.get(points.size() - 1);
+                gui.outline(bounds.x() + (int) (Math.min(a.x(), b.x()) * bounds.width()),
                         bounds.y() + (int) (Math.min(a.y(), b.y()) * bounds.height()),
                         (int) (Math.abs(a.x() - b.x()) * bounds.width()),
                         (int) (Math.abs(a.y() - b.y()) * bounds.height()), -1);
             }
         } else {
-            graphics.centeredText(font, label("loading"), panel / 2, height / 2, -1);
+            gui.centeredText(font, label("loading"), panel / 2, height / 2, -1);
         }
         if (editing != null) {
-            graphics.fill(0, 0, width, height, 0x66000000);
-            graphics.fill(popupX, popupY, popupX + 204, popupY + popupHeight, 0xff17171b);
-            graphics.outline(popupX, popupY, 204, popupHeight, 0xffa5a5a5);
-            graphics.centeredText(font, Component.empty().append(label(key(editing))).append(" · ")
+            gui.fill(0, 0, width, height, 0x66000000);
+            gui.fill(popupX, popupY, popupX + 204, popupY + popupHeight, 0xff17171b);
+            gui.outline(popupX, popupY, 204, popupHeight, 0xffa5a5a5);
+            gui.centeredText(font, Component.empty().append(label(key(editing))).append(" · ")
                     .append(label(key(source))), popupX + 102, popupY + 6, -1);
         } else {
-            Watermark.Area area = areaAt(graphics.mouseX(), graphics.mouseY());
+            Watermark.Area area = areaAt(gui.mouseX(), gui.mouseY());
             if (area != null) {
                 PhotoTexture.Bounds region = screenArea(area);
-                graphics.outline(region.x(), region.y(), region.width(), region.height(), 0xffffcc55);
+                gui.outline(region.x(), region.y(), region.width(), region.height(), 0xffffcc55);
                 String value = session.state().mark().value(area.slot());
                 Component hint = Component.literal(value).append("  ").append(label("editText"));
-                graphics.setTooltipForNextFrame(hint, graphics.mouseX(), graphics.mouseY());
+                gui.tooltip(font, hint, gui.mouseX(), gui.mouseY());
             }
         }
-        super.extractRenderState(graphics);
+        if (editing == null && tab != Tab.ANNOTATE && maxOptionScroll() > 0) {
+            int track = optionHeight();
+            int barSize = Math.max(12, track * track / (maxOptionScroll() + track));
+            int barY = OPTION_TOP + (int) ((long) optionScroll * (track - barSize) / maxOptionScroll());
+            int barX = panel + span + SCROLLBAR_GAP;
+            gui.fill(barX, OPTION_TOP, barX + SCROLLBAR_WIDTH, OPTION_TOP + track, 0x66000000);
+            gui.fill(barX + 1, barY, barX + SCROLLBAR_WIDTH - 1, barY + barSize, 0xffc0c0c0);
+        }
+        renderWidgets(gui);
     }
 
     private PhotoTexture.Bounds screenArea(Watermark.Area area) {
@@ -521,67 +565,88 @@ public final class EditorScreen extends PhotoScreen {
         return null;
     }
 
+    //? if >=1.21 {
     @Override
-    public boolean keyPressed(KeyEvent event) {
-        if (editing != null) {
-            if (event.isEscape()) {
-                closePopup();
-                return true;
-            }
-            if (event.isConfirmation() && input.isFocused()) {
-                applyText(false);
-                return true;
-            }
-            return super.keyPressed(event);
-        }
-        if (event.hasControlDownWithQuirk() && (event.input() == InputConstants.KEY_Z
-                || event.input() == InputConstants.KEY_Y)) {
-            history(event.input() == InputConstants.KEY_Y);
+    public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        return scrolled(x, y, dy);
+    }
+    //?} else {
+    /*@Override
+    public boolean mouseScrolled(double x, double y, double dy) {
+        return scrolled(x, y, dy);
+    }
+    *///?}
+
+    private boolean scrolled(double x, double y, double dy) {
+        if (editing == null && tab != Tab.ANNOTATE && x >= panel - 3 && y >= OPTION_TOP
+                && y < OPTION_TOP + optionHeight() && maxOptionScroll() > 0) {
+            optionScroll = Maths.clamp(optionScroll - (int) (dy * 23), 0, maxOptionScroll());
+            applyOptionScroll();
             return true;
         }
-        return super.keyPressed(event);
+        return false;
     }
 
     @Override
-    public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+    protected boolean keyDown(int key, int modifiers) {
         if (editing != null) {
-            if (event.x() < popupX || event.x() >= popupX + 204
-                    || event.y() < popupY || event.y() >= popupY + popupHeight) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 closePopup();
                 return true;
             }
-            return super.mouseClicked(event, twice);
+            if ((key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER)
+                    && input != null && input.isFocused()) {
+                applyText(false);
+                return true;
+            }
+            return false;
         }
-        var area = areaAt(event.x(), event.y());
-        if (area != null) {
-            openText(area.slot(), (int) event.x(), (int) event.y() + 3);
+        if (McCompat.hasControlDown(client) && (key == InputConstants.KEY_Z || key == InputConstants.KEY_Y)) {
+            history(key == InputConstants.KEY_Y);
             return true;
         }
-        if ((tab == Tab.ANNOTATE || cropping) && bounds != null
-                && event.isLeftMouse() && bounds.contains(event.x(), event.y())) {
-            clearFocus();
+        return false;
+    }
+
+    @Override
+    protected boolean pointerDown(double x, double y, int button, boolean twice) {
+        if (editing != null) {
+            if (x < popupX || x >= popupX + 204 || y < popupY || y >= popupY + popupHeight) {
+                closePopup();
+                return true;
+            }
+            return false;
+        }
+        var area = areaAt(x, y);
+        if (area != null) {
+            openText(area.slot(), (int) x, (int) y + 3);
+            return true;
+        }
+        if ((tab == Tab.ANNOTATE || cropping) && bounds != null && button == 0 && bounds.contains(x, y)) {
+            McCompat.clearFocus(this);
             if (tool == Tool.TEXT && !cropping && text.isBlank()) {
                 notice(label("enterText"));
                 return true;
             }
-            points.add(point(event));
+            points.add(point(x, y));
             return true;
         }
-        return super.mouseClicked(event, twice);
+        return false;
     }
 
     @Override
-    public boolean keyReleased(KeyEvent event) {
-        if (comparing && event.isSelection()) {
+    protected boolean keyUp(int key, int modifiers) {
+        if (comparing && (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER
+                || key == InputConstants.KEY_SPACE)) {
             comparing = false;
             return true;
         }
-        return super.keyReleased(event);
+        return false;
     }
 
-    private Point point(MouseButtonEvent event) {
-        return new Point(Math.clamp((event.x() - bounds.x()) / bounds.width(), 0, 1),
-                Math.clamp((event.y() - bounds.y()) / bounds.height(), 0, 1));
+    private Point point(double x, double y) {
+        return new Point(Maths.clamp((x - bounds.x()) / bounds.width(), 0, 1),
+                Maths.clamp((y - bounds.y()) / bounds.height(), 0, 1));
     }
 
     private CanvasEdit stroke() {
@@ -589,32 +654,32 @@ public final class EditorScreen extends PhotoScreen {
     }
 
     @Override
-    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+    protected boolean pointerDrag(double x, double y, int button, double dx, double dy) {
         if (points.isEmpty()) {
-            return super.mouseDragged(event, dx, dy);
+            return false;
         }
         if ((cropping || tool != Tool.PEN) && points.size() > 1) {
-            points.removeLast();
+            points.remove(points.size() - 1);
         }
-        points.add(point(event));
+        points.add(point(x, y));
         dirty = !cropping;
         return true;
     }
 
     @Override
-    public boolean mouseReleased(MouseButtonEvent event) {
+    protected boolean pointerUp(double x, double y, int button) {
         activeSlider = -1;
         comparing = false;
         if (points.isEmpty()) {
-            return super.mouseReleased(event);
+            return false;
         }
-        points.add(point(event));
+        points.add(point(x, y));
         CanvasEdit edit = stroke();
         points.clear();
         if (cropping) {
             cropping = false;
-            var first = edit.points().getFirst();
-            var last = edit.points().getLast();
+            var first = edit.points().get(0);
+            var last = edit.points().get(edit.points().size() - 1);
             if (Math.abs(first.x() - last.x()) < .01 || Math.abs(first.y() - last.y()) < .01) {
                 return true;
             }

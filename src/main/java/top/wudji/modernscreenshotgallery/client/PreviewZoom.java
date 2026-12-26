@@ -1,6 +1,7 @@
 package top.wudji.modernscreenshotgallery.client;
 
 import org.joml.Matrix3x2f;
+import top.wudji.modernscreenshotgallery.library.Maths;
 
 final class PreviewZoom {
     private static final long DURATION = 160_000_000L;
@@ -40,7 +41,7 @@ final class PreviewZoom {
         if ((next - scale) * steps < -1e-9) {
             next = scale * factor;
         }
-        next = Math.clamp(next, .25, 16);
+        next = Maths.clamp(next, .25, 16);
         if (next == targetScale) {
             return;
         }
@@ -67,7 +68,7 @@ final class PreviewZoom {
 
     private static double limit(double offset, double scale) {
         double extent = Math.max(0, (scale - 1) / 2);
-        return Math.clamp(offset, -extent, extent);
+        return Maths.clamp(offset, -extent, extent);
     }
 
     void reset() {
@@ -97,9 +98,20 @@ final class PreviewZoom {
         remaining -= elapsed;
     }
 
+    double translateX(double centerX) {
+        return centerX + (x - scale / 2) * width * fit;
+    }
+
+    double translateY(double centerY) {
+        return centerY + (y - scale / 2) * height * fit;
+    }
+
+    float drawScale() {
+        return (float) (fit * scale);
+    }
+
     void apply(Matrix3x2f pose, double centerX, double centerY) {
-        pose.translate((float) (centerX + (x - scale / 2) * width * fit),
-                (float) (centerY + (y - scale / 2) * height * fit));
-        pose.scale((float) (fit * scale));
+        pose.translate((float) translateX(centerX), (float) translateY(centerY));
+        pose.scale(drawScale());
     }
 }

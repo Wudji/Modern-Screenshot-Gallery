@@ -1,6 +1,7 @@
 package top.wudji.modernscreenshotgallery.client.config;
 
 import net.minecraft.client.Minecraft;
+import top.wudji.modernscreenshotgallery.client.McCompat;
 import top.wudji.modernscreenshotgallery.edit.Watermark;
 import top.wudji.modernscreenshotgallery.edit.Watermark.Slot;
 import top.wudji.modernscreenshotgallery.library.Photo;
@@ -21,7 +22,7 @@ public enum CaptionSource {
 
     public String resolve(Photo photo, String custom) {
         return switch (this) {
-            case PLAYER -> Minecraft.getInstance().getGameProfile().name();
+            case PLAYER -> McCompat.profileName(Minecraft.getInstance());
             case AUTO_WORLD -> photo.info().worldOr(CURRENT_WORLD.resolve(photo, ""));
             case CAPTURED_WORLD -> Objects.toString(photo.info().world(), "");
             case CAPTURED_GRAPHICS -> Objects.toString(photo.info().graphics(), "");

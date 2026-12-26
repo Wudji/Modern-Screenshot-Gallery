@@ -34,10 +34,10 @@ public record CanvasEdit(Tool tool, List<Point> points, int color, int size, Str
         }
         int width = image.getWidth();
         int height = image.getHeight();
-        int x = Math.min(width - 1, (int) (points.getFirst().x * width));
-        int y = Math.min(height - 1, (int) (points.getFirst().y * height));
-        int endX = (int) (points.getLast().x * width);
-        int endY = (int) (points.getLast().y * height);
+        int x = Math.min(width - 1, (int) (points.get(0).x * width));
+        int y = Math.min(height - 1, (int) (points.get(0).y * height));
+        int endX = (int) (points.get(points.size() - 1).x * width);
+        int endY = (int) (points.get(points.size() - 1).y * height);
         int left = Math.min(x, endX);
         int top = Math.min(y, endY);
         int w = Math.max(1, Math.abs(x - endX));
