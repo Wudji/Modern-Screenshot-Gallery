@@ -3,13 +3,14 @@ package top.wudji.modernscreenshotgallery.client;
 import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.SpriteIconButton;
 import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import top.wudji.modernscreenshotgallery.client.config.ConfigScreen;
 import top.wudji.modernscreenshotgallery.client.config.GalleryConfig;
 import top.wudji.modernscreenshotgallery.client.editor.EditorScreen;
@@ -28,8 +29,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Future;
 
+import static top.wudji.modernscreenshotgallery.ModernScreenshotGallery.MOD_ID;
+
 public final class GalleryScreen extends PhotoScreen {
     private static final int TOP = 30;
+    private static final int RANGE_WIDTH = 124;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm");
     private static final GalleryFilter.Sort[] SORTS = GalleryFilter.Sort.values();
     private final Map<Photo, String> dates = new HashMap<>();
@@ -90,30 +94,34 @@ public final class GalleryScreen extends PhotoScreen {
     protected void init() {
         menu.clear();
         int right = width - 6;
-        int rangeWidth = Math.min(128, right - 206);
-        button(6, 5, rangeWidth, label(key(range)).copy().append("  ▾"), () -> openRanges(rangeWidth));
-        button(right - 196, 5, 67, label(key(SORTS[sort])), () -> {
+        addRenderableWidget(SpriteIconButton.builder(label(key(range)), button -> openRanges(), false)
+                .bounds(6, 5, RANGE_WIDTH, 20)
+                .sprite(Identifier.fromNamespaceAndPath(MOD_ID, "gallery/calendar"), 16, 16)
+                .build());
+        String order = key(SORTS[sort]);
+        icon(right - 102, 5, 24, order, label("sortHint", label(order)), () -> {
             sort = (sort + 1) % SORTS.length;
             resetFilter();
         });
-        button(right - 126, 5, 40, label("refresh"), this::refresh);
-        button(right - 83, 5, 42, label("folder"), () -> Blaze3D.openPath(folder));
-        button(right - 38, 5, 38, label("settings"), () -> minecraft.gui.setScreen(new ConfigScreen(this)));
-        button(6, height - 25, 20, Component.literal("−"), () -> resizeGrid(-1))
-                .setTooltip(Tooltip.create(label("zoomHint")));
-        button(46, height - 25, 20, Component.literal("+"), () -> resizeGrid(1))
-                .setTooltip(Tooltip.create(label("zoomHint")));
-        button(72, height - 25, 56, label(selecting ? "cancel" : "select"), () -> {
+        icon(right - 76, 5, 24, "refresh", label("refresh"), this::refresh);
+        icon(right - 50, 5, 24, "folder", label("folder"), () -> Blaze3D.openPath(folder));
+        icon(right - 24, 5, 24, "settings", label("settings"), () -> minecraft.gui.setScreen(new ConfigScreen(this)));
+
+        int y = height - 25;
+        icon(6, y, 20, "minus", label("fewerColumns"), () -> resizeGrid(-1));
+        icon(46, y, 20, "plus", label("moreColumns"), () -> resizeGrid(1));
+        String selection = selecting ? "cancel" : "select";
+        icon(72, y, 24, selection, label(selection), () -> {
             selecting = !selecting;
             selected.clear();
             rebuildWidgets();
         });
         if (selecting) {
-            deleteButton = button(131, height - 25, 52, label("delete"), this::deleteSelected);
-            exportButton = button(186, height - 25, 54, label("export"), this::exportSelected);
+            deleteButton = icon(98, y, 24, "delete", label("delete"), this::deleteSelected);
+            exportButton = icon(124, y, 24, "export", label("export"), this::exportSelected);
             updateSelection();
         }
-        button(width - 76, height - 25, 70, CommonComponents.GUI_DONE, this::onClose);
+        icon(right - 24, y, 24, "done", CommonComponents.GUI_DONE, this::onClose);
         columns = GalleryConfig.COLUMNS.get();
         cellWidth = (width - 16) / columns;
         int maxRows = GalleryConfig.LIMIT.get() / columns - 1;
@@ -122,15 +130,26 @@ public final class GalleryScreen extends PhotoScreen {
         scrollTarget = scroll;
     }
 
+    private Button icon(int x, int y, int width, String sprite, Component name, Runnable action) {
+        return addRenderableWidget(SpriteIconButton.builder(name, button -> action.run(), true)
+                .bounds(x, y, width, 20)
+                .sprite(Identifier.fromNamespaceAndPath(MOD_ID, "gallery/" + sprite), 16, 16)
+                .withTootip().build());
+    }
+
     private static String key(Enum<?> value) {
         return value.name().toLowerCase(Locale.ROOT);
     }
 
-    private void openRanges(int rangeWidth) {
+    private void openRanges() {
+        if (!menu.isEmpty()) {
+            closeMenu();
+            return;
+        }
         int y = TOP - 2;
         for (var choice : GalleryFilter.Range.values()) {
             var text = label(key(choice));
-            menu.add(button(6, y, rangeWidth, choice == range ? text.copy().withColor(0xffff55) : text, () -> {
+            menu.add(button(6, y, RANGE_WIDTH, choice == range ? text.copy().withColor(0xffff55) : text, () -> {
                 range = choice;
                 resetFilter();
             }));
@@ -175,8 +194,11 @@ public final class GalleryScreen extends PhotoScreen {
     }
 
     private void updateSelection() {
-        deleteButton.active = !selected.isEmpty();
-        exportButton.active = !selected.isEmpty();
+        boolean enabled = !selected.isEmpty();
+        deleteButton.active = enabled;
+        exportButton.active = enabled;
+        deleteButton.setAlpha(enabled ? 1 : .4f);
+        exportButton.setAlpha(enabled ? 1 : .4f);
     }
 
     private int maxScroll() {
@@ -221,10 +243,10 @@ public final class GalleryScreen extends PhotoScreen {
         int bottom = height - TOP;
         graphics.fill(5, TOP - 2, width - 5, bottom + 2, 0xba050507);
         graphics.centeredText(font, String.valueOf(columns), 36, height - 19, -1);
-        if (!selecting) {
-            graphics.centeredText(font, label("count", matches.size()), (width + 50) / 2, height - 19, -1);
-        } else if (width > 355) {
-            graphics.text(font, String.valueOf(selected.size()), 245, height - 19, -1);
+        if (selecting) {
+            graphics.text(font, label("selected", selected.size()), 154, height - 19, -1);
+        } else {
+            graphics.centeredText(font, label("count", matches.size()), width / 2, height - 19, -1);
         }
         if (matches.isEmpty()) {
             graphics.centeredText(font, label(loading ? "loading" : "empty"), width / 2, height / 2, -1);
@@ -246,6 +268,10 @@ public final class GalleryScreen extends PhotoScreen {
             graphics.fill(width - 7, y, width - 5, y + size, 0xffbbbbbb);
         }
         super.extractRenderState(graphics);
+        int x = 6 + RANGE_WIDTH - 11;
+        for (int row = 0; row < 3; row++) {
+            graphics.fill(x + row, 14 + row, x + 5 - row, 15 + row, -1);
+        }
     }
 
     private void drawPhoto(GuiGraphicsExtractor graphics, Photo photo, int x, int y) {
