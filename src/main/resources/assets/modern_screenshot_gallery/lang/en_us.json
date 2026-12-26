@@ -25,5 +25,7 @@
   "modern_screenshot_gallery.reset": "Reset",
   "modern_screenshot_gallery.save": "Save",
   "modern_screenshot_gallery.copy": "Copy",
-  "modern_screenshot_gallery.copied": "Copied to clipboard"
+  "modern_screenshot_gallery.copied": "Copied to clipboard",
+  "modern_screenshot_gallery.preview": "Preview",
+  "modern_screenshot_gallery.missing": "Screenshot no longer available"
 }

@@ -1,9 +1,9 @@
 {
   "required": true,
   "minVersion": "0.8",
-  "package": "top.wudji.modernscreenshotgallery.mc.mixin",
+  "package": "top.wudji.modernscreenshotgallery.client.mixin",
   "compatibilityLevel": "JAVA_${java_version}",
-  "client": [],
+  "client": ["MinecraftMixin", "ChatScreenMixin"],
   "injectors": {
     "defaultRequire": 1
   }

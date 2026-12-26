@@ -25,5 +25,7 @@
   "modern_screenshot_gallery.reset": "重置",
   "modern_screenshot_gallery.save": "保存",
   "modern_screenshot_gallery.copy": "复制",
-  "modern_screenshot_gallery.copied": "已复制到剪贴板"
+  "modern_screenshot_gallery.copied": "已复制到剪贴板",
+  "modern_screenshot_gallery.preview": "预览",
+  "modern_screenshot_gallery.missing": "截图已不可用"
 }
