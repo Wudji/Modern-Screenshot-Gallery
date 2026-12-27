@@ -245,15 +245,18 @@ public final class EditorScreen extends PhotoScreen {
         change(state -> state.add(new CanvasEdit(Tool.CROP, selection, 0, 0, "")));
     }
 
+    private Watermark defaultWatermark() {
+        return new Watermark(GalleryConfig.TEMPLATE.get(), GalleryConfig.PALETTE.get(),
+                GalleryConfig.BADGE.get(), CaptionSource.defaultText(Slot.HEADING, photo),
+                CaptionSource.defaultText(Slot.SIGNATURE, photo),
+                CaptionSource.defaultText(Slot.CAPTION, photo), 3);
+    }
+
     private int watermark(int y) {
         Watermark mark = session.state().mark();
         scrollOption(panel, y, span, label(mark == null ? "enableMark" : "disableMark"), () -> {
-            Watermark defaults = new Watermark(GalleryConfig.TEMPLATE.get(), GalleryConfig.PALETTE.get(),
-                    GalleryConfig.BADGE.get(), CaptionSource.defaultText(Slot.HEADING, photo),
-                    CaptionSource.defaultText(Slot.SIGNATURE, photo),
-                    CaptionSource.defaultText(Slot.CAPTION, photo), 3);
             optionScroll = 0;
-            change(state -> state.mark(mark == null ? defaults : null));
+            change(state -> state.mark(state.mark() == null ? defaultWatermark() : null));
         }).active = metadataReady;
         y += 23;
         if (mark == null) {

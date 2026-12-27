@@ -8,18 +8,20 @@ import java.util.function.Consumer;
 
 public final class EditSession {
     public static final class State {
-        private int[] adjustments = ColorGrade.Preset.ORIGINAL.valuesCopy();
-        private ColorGrade.Preset preset = ColorGrade.Preset.ORIGINAL;
-        private final List<CanvasEdit> edits = new ArrayList<>();
+        private int[] adjustments;
+        private ColorGrade.Preset preset;
+        private final List<CanvasEdit> edits;
         private Watermark mark;
 
         private State() {
+            preset(ColorGrade.Preset.ORIGINAL);
+            edits = new ArrayList<>();
         }
 
         private State(State original) {
             adjustments = original.adjustments.clone();
             preset = original.preset;
-            edits.addAll(original.edits);
+            edits = new ArrayList<>(original.edits);
             mark = original.mark;
         }
 
