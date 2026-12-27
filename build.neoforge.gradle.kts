@@ -78,6 +78,7 @@ tasks.test {
 }
 
 tasks.processResources {
+    from(rootProject.file("LICENSE"))
     exclude("fabric.mod.json", "META-INF/mods.toml")
 
     val props = mapOf(

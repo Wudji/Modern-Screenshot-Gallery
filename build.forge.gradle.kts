@@ -82,6 +82,7 @@ tasks.jar {
 }
 
 tasks.processResources {
+    from(rootProject.file("LICENSE"))
     from(rootProject.file("src/forge/resources"))
     exclude("fabric.mod.json", "META-INF/neoforge.mods.toml")
 

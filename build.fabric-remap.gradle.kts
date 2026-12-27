@@ -75,6 +75,7 @@ loom {
 }
 
 tasks.processResources {
+    from(rootProject.file("LICENSE"))
     exclude("META-INF/neoforge.mods.toml", "META-INF/mods.toml")
 
     val props = mapOf(
