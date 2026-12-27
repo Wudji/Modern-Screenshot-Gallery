@@ -31,24 +31,27 @@ public final class IconButton extends Button {
     private final boolean iconOnly;
     private final Consumer<CompatGui> customIcon;
 
-    public IconButton(int x, int y, int width, int height, String icon, Component message,
-                      boolean iconOnly, boolean tooltip, Runnable action) {
-        this(x, y, width, height, icon, message, iconOnly, tooltip, action, null);
+    public IconButton(int x, int y, int width, int height, String icon, Component message, Runnable action) {
+        this(x, y, width, height, icon, message, true, action, null);
+    }
+
+    static IconButton withLabel(int x, int y, int width, int height, String icon, Component message, Runnable action) {
+        return new IconButton(x, y, width, height, icon, message, false, action, null);
     }
 
     public IconButton(int x, int y, int width, int height, Component message, Runnable action,
                       Consumer<CompatGui> customIcon) {
-        this(x, y, width, height, null, message, true, true, action, customIcon);
+        this(x, y, width, height, null, message, true, action, customIcon);
     }
 
     private IconButton(int x, int y, int width, int height, String icon, Component message,
-                       boolean iconOnly, boolean tooltip, Runnable action, Consumer<CompatGui> customIcon) {
+                       boolean iconOnly, Runnable action, Consumer<CompatGui> customIcon) {
         super(x, y, width, height, message, button -> action.run(), DEFAULT_NARRATION);
         this.sprite = icon == null ? null : McCompat.id(MOD_ID, icon);
         this.texture = icon == null ? null : McCompat.id(MOD_ID, "textures/gui/sprites/" + icon + ".png");
         this.iconOnly = iconOnly;
         this.customIcon = customIcon;
-        if (tooltip) {
+        if (iconOnly) {
             setTooltip(Tooltip.create(message));
         }
     }

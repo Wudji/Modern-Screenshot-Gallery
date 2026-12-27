@@ -98,8 +98,8 @@ public final class GalleryScreen extends PhotoScreen {
         drag = null;
         menu.clear();
         int right = width - 6;
-        addRenderableWidget(new IconButton(6, 5, RANGE_WIDTH, 20, "gallery/calendar",
-                label(key(range)), false, false, this::openRanges));
+        addRenderableWidget(IconButton.withLabel(6, 5, RANGE_WIDTH, 20, "gallery/calendar",
+                label(key(range)), this::openRanges));
         String order = key(SORTS[sort]);
         icon(right - 102, 5, 24, order, label("sortHint", label(order)), () -> {
             sort = (sort + 1) % SORTS.length;
@@ -134,7 +134,7 @@ public final class GalleryScreen extends PhotoScreen {
     }
 
     private Button icon(int x, int y, int width, String sprite, Component name, Runnable action) {
-        return addRenderableWidget(new IconButton(x, y, width, 20, "gallery/" + sprite, name, true, true, action));
+        return addRenderableWidget(new IconButton(x, y, width, 20, "gallery/" + sprite, name, action));
     }
 
     private static String key(Enum<?> value) {

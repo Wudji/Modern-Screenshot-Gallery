@@ -62,7 +62,7 @@ public abstract class PhotoScreen extends Screen {
     }
 
     protected void icon(int x, int y, String sprite, Component name, Runnable action) {
-        addRenderableWidget(new IconButton(x, y, 24, 20, sprite, name, true, true, action));
+        addRenderableWidget(new IconButton(x, y, 24, 20, sprite, name, action));
     }
 
     protected EditBox field(int x, int y, int width, String hint, String value, Consumer<String> changed) {
