@@ -16,7 +16,8 @@ import java.util.function.Consumer;
 import static top.wudji.modernscreenshotgallery.ModernScreenshotGallery.LOGGER;
 
 public final class GalleryAccess {
-    public static final KeyMapping OPEN = McCompat.keyMapping("key.modern_screenshot_gallery.open", InputConstants.KEY_K);
+    public static final KeyMapping OPEN = McCompat.keyMapping(
+            "key.modern_screenshot_gallery.open", InputConstants.UNKNOWN.getValue());
 
     private GalleryAccess() {
     }
