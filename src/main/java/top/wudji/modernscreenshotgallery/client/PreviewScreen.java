@@ -181,7 +181,7 @@ public final class PreviewScreen extends PhotoScreen {
         Photo current = photo();
         String title = newName;
         background(() -> current.rename(title), target -> {
-            Favorites.replaced(current.name(), target.getFileName().toString());
+            Favorites.renamed(current.name(), target.getFileName().toString());
             onClose();
         });
     }

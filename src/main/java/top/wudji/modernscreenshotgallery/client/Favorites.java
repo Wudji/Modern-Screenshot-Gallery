@@ -59,11 +59,9 @@ final class Favorites {
         }
     }
 
-    static void replaced(String name, String replacement) {
-        if (NAMES.remove(name)) {
-            if (replacement != null) {
-                NAMES.add(replacement);
-            }
+    static void renamed(String oldName, String newName) {
+        if (NAMES.remove(oldName)) {
+            NAMES.add(newName);
             save();
         }
     }
